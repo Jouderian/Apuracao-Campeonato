@@ -63,5 +63,15 @@ O comando gera e atualiza em `Dados/<ano>/resultados/`:
 
 > **Atenção:** Os relatórios finais `resultadoIndividualCCO.pdf`, `resultadoClubesCCO.pdf` e `resultadoClubesCCO.md` **não podem ser gerados** enquanto a revisão do `resultadoParcialCCO.pdf` pela FECORI não estiver concluída. Somente após a autorização final da FECORI, execute com a flag `--oficial`.
 
-Confira os arquivos gerados em `Dados/<ano>/resultados/` e execute `python .agents/scripts/verificar-projeto.py` antes de propor o commit.
+## 5. Gerar a Apresentação Anual
+
+A cada ano importado ou reapurado, gere a apresentação com as estatísticas de participação ([spec](../specs/apresentacao-anual/spec.md)):
+
+```powershell
+python src/gerarApresentacao.py --ano 2026
+```
+
+O comando usa os mesmos JSON da apuração (com a planilha do site, quando houver), os percursos, as parciais e o `voluntariosCCO.md`, compara com os dois anos anteriores que tiverem dados e grava `Dados/<ano>/apresentacao<ano>.pdf`. A apresentação não traz a classificação de clubes, só a participação.
+
+Confira os arquivos gerados em `Dados/<ano>/resultados/` e a apresentação, e execute `python .agents/scripts/verificar-projeto.py` antes de propor o commit.
 
