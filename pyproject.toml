@@ -13,6 +13,7 @@ module = [
     "src.relatorios.geradorExcelPdf",
     "src.relatorios.geradorPdfIndividualFinal",
     "src.relatorios.geradorPdfClubesFinal",
+    "src.relatorios.geradorApresentacao",
 ]
 disallow_untyped_calls = false
 
@@ -31,6 +32,7 @@ ignore = ["E501", "UP009"]
 [tool.ruff.lint.per-file-ignores]
 # Scripts de entrada ajustam o sys.path antes de importar os módulos do projeto.
 "src/apurarCampeonato.py" = ["E402"]
+"src/gerarApresentacao.py" = ["E402"]
 "src/extracaoAccess/extrairHelga.py" = ["E402"]
 # assert e dados sintéticos são normais em testes.
 "tests/*" = ["S101", "S105", "S106"]

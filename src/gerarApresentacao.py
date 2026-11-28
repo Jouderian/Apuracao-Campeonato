@@ -1,0 +1,108 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Gera a apresentação anual do CCO em PDF (spec apresentacao-anual).
+
+    python src/gerarApresentacao.py --ano 2026
+
+Lê os mesmos JSON da apuração (banco mais complementos, com validação e hash conferido), os percursos, as parciais
+e o voluntariosCCO.md do ano, mais os dois anos anteriores para o comparativo, e grava
+`Dados/<ano>/apresentacao<ano>.pdf`.
+"""
+import argparse
+import json
+import os
+import sys
+from collections.abc import Callable
+from typing import Any
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if RAIZ not in sys.path:
+    sys.path.insert(0, RAIZ)
+
+from src.analises.estatisticasEdicao import EstatisticasEdicao, calcularEstatisticas
+from src.apurarCampeonato import localizarLogoEdicao, localizarLogoFecori, obterEdicaoRomana
+from src.extracaoAccess.leitorVoluntarios import lerVoluntariosMarkdown
+from src.extracaoAccess.mesclarComplemento import carregarDadosDoAno
+from src.extracaoAccess.validarEntrada import conferirHashNoManifesto, validarDadosParciais, validarDadosPercursos
+from src.relatorios.geradorApresentacao import gerarApresentacaoAnual
+
+PASTA_DADOS = os.path.join(RAIZ, "Dados")
+ANOS_NO_COMPARATIVO = 3
+COMPETICAO = "CCO"
+
+
+def _lerOpcional(caminho: str, validar: Callable[[Any], None], ano: int) -> dict[str, Any] | None:
+    """Lê um JSON complementar do ano, validado e com hash conferido; None se o arquivo não existir."""
+    if not os.path.isfile(caminho):
+        return None
+    with open(caminho, encoding="utf-8") as fh:
+        dados: dict[str, Any] = json.load(fh)
+    validar(dados)
+    conferirHashNoManifesto(dados, ano, PASTA_DADOS)
+    return dados
+
+
+def carregarEdicao(ano: int) -> tuple[EstatisticasEdicao, list[str]]:
+    """Estatísticas de um ano e os arquivos usados; levanta ValueError/OSError se uma entrada for recusada."""
+    dadosHelga, usados = carregarDadosDoAno(ano, PASTA_DADOS)
+    pastaAno = os.path.join(PASTA_DADOS, str(ano))
+    caminhoVoluntarios = os.path.join(pastaAno, "entradas", f"voluntarios{COMPETICAO}.md")
+    voluntarios = None
+    if os.path.isfile(caminhoVoluntarios):
+        with open(caminhoVoluntarios, encoding="utf-8") as fh:
+            voluntarios = lerVoluntariosMarkdown(fh.read())
+        usados.append(os.path.basename(caminhoVoluntarios))
+    extraidos = os.path.join(pastaAno, "extraidos")
+    percursos = _lerOpcional(os.path.join(extraidos, f"percursosHelga{ano}.json"), validarDadosPercursos, ano)
+    parciais = _lerOpcional(os.path.join(extraidos, f"parciaisHelga{ano}.json"), validarDadosParciais, ano)
+    usados += [f"{nome}Helga{ano}.json" for nome, d in (("percursos", percursos), ("parciais", parciais)) if d]
+    return calcularEstatisticas(ano, dadosHelga, voluntarios, percursos, parciais), usados
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Gera a apresentação anual do CCO (estatísticas de participação).")
+    parser.add_argument("--ano", type=int, required=True, help="Ano da edição (ex.: 2026)")
+    args = parser.parse_args()
+
+    if not os.path.isfile(os.path.join(PASTA_DADOS, str(args.ano), "extraidos", f"etapasHelga{args.ano}.json")):
+        print(f"Dados extraídos de {args.ano} não encontrados em Dados/{args.ano}/extraidos/.", file=sys.stderr)
+        return 1
+
+    edicoes: list[EstatisticasEdicao] = []
+    notas: list[str] = []
+    for ano in range(args.ano - ANOS_NO_COMPARATIVO + 1, args.ano + 1):
+        if not os.path.isfile(os.path.join(PASTA_DADOS, str(ano), "extraidos", f"etapasHelga{ano}.json")):
+            continue
+        try:
+            estatisticas, usados = carregarEdicao(ano)
+        except (ValueError, OSError) as erro:
+            if ano == args.ano:
+                print(f"Entrada de {ano} recusada: {erro}", file=sys.stderr)
+                return 1
+            print(f"ATENÇÃO: {ano} fica fora do comparativo (entrada recusada: {erro}).", file=sys.stderr)
+            continue
+        edicoes.append(estatisticas)
+        if any(nome.startswith(f"etapasHelgaWeb{ano}") for nome in usados):
+            notas.append(f"Em {ano}, parte das etapas vem da planilha do site do Helga (fonte complementar, ADR-006).")
+        print(f"  - {ano}: {', '.join(usados)}")
+
+    edicao = obterEdicaoRomana(args.ano)
+    saida = os.path.join(PASTA_DADOS, str(args.ano), f"apresentacao{args.ano}.pdf")
+    try:
+        slides = gerarApresentacaoAnual(
+            edicoes, edicao, saida,
+            caminhoLogo=localizarLogoEdicao(args.ano, COMPETICAO),
+            caminhoLogoFecori=localizarLogoFecori(),
+            notasComparativo=notas,
+        )
+    except ValueError as erro:
+        print(f"Apresentação não gerada: {erro}", file=sys.stderr)
+        return 1
+    anos = ", ".join(str(e.ano) for e in edicoes)
+    print(f"Apresentação do {edicao} {COMPETICAO} ({args.ano}): {os.path.relpath(saida, RAIZ)} "
+          f"({slides} slides; comparativo: {anos})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
