@@ -48,6 +48,11 @@ class RegrasRegulamento:
     """Conjunto imutável das regras de apuração de uma competição em um ano."""
     ano: int
     competicao: str
+    edicaoRomana: str
+    nomeCompeticao: str
+    unidadeSingular: str
+    unidadePlural: str
+    ordinalUnidade: str
     nomeRegulamento: str
     arquivoFonte: str
     artigos: ArtigosRegulamento
@@ -68,6 +73,10 @@ class RegrasRegulamento:
     desempateIndividual: CriterioDesempateIndividual
     # Federação a que o clube precisa ser filiado para entrar no resultado de clubes; `None` = basta a filiação à CBO.
     federacaoExigidaDoClube: str | None
+    # `True` no CCO (exige metade das etapas para média de voluntário); `False` no CCOS.
+    voluntarioExigeMinimoMetade: bool = True
+    # Teto de atletas pontuando por categoria e etapa para o clube (`3` no CCO e CCOS 2027; `None` = sem teto no CCOS 2023/2024).
+    limiteAtletasPorCategoriaClube: int | None = 3
 
     @property
     def temDescarte(self) -> bool:
@@ -80,9 +89,17 @@ class RegrasRegulamento:
         return f"{self.competicao} {self.ano}"
 
 
+NOME_CCO = "Campeonato Cearense de Orientação"
+NOME_CCOS = "Campeonato Cearense de Orientação Sprint"
+
 REGRAS_CCO_2024 = RegrasRegulamento(
     ano=2024,
     competicao="CCO",
+    edicaoRomana="XVIII",
+    nomeCompeticao=NOME_CCO,
+    unidadeSingular="Etapa",
+    unidadePlural="Etapas",
+    ordinalUnidade="ª",
     nomeRegulamento="Regulamento do XVIII Campeonato Cearense de Orientação (2024)",
     arquivoFonte="Documentos/2024/regulamentoCCO.md",
     artigos=ArtigosRegulamento(
@@ -115,6 +132,11 @@ REGRAS_CCO_2024 = RegrasRegulamento(
 REGRAS_CCO_2025 = RegrasRegulamento(
     ano=2025,
     competicao="CCO",
+    edicaoRomana="XIX",
+    nomeCompeticao=NOME_CCO,
+    unidadeSingular="Etapa",
+    unidadePlural="Etapas",
+    ordinalUnidade="ª",
     nomeRegulamento="Regulamento do XIX Campeonato Cearense de Orientação (2025)",
     arquivoFonte="Documentos/2025/regulamentoCCO.md",
     artigos=ArtigosRegulamento(
@@ -152,6 +174,11 @@ REGRAS_CCO_2025 = RegrasRegulamento(
 REGRAS_CCO_2026 = RegrasRegulamento(
     ano=2026,
     competicao="CCO",
+    edicaoRomana="XX",
+    nomeCompeticao=NOME_CCO,
+    unidadeSingular="Etapa",
+    unidadePlural="Etapas",
+    ordinalUnidade="ª",
     nomeRegulamento="Regulamento das Competições Cearenses de Orientação (2026)",
     arquivoFonte="Documentos/2026/regulamentoDasCompeticoesCearenses.md",
     artigos=ArtigosRegulamento(
@@ -181,8 +208,133 @@ REGRAS_CCO_2026 = RegrasRegulamento(
     federacaoExigidaDoClube=None,   # Art. 35: clubes não filiados à CBO não participam
 )
 
+REGRAS_CCOS_2023 = RegrasRegulamento(
+    ano=2023,
+    competicao="CCOS",
+    edicaoRomana="XI",
+    nomeCompeticao=NOME_CCOS,
+    unidadeSingular="Percurso",
+    unidadePlural="Percursos",
+    ordinalUnidade="º",
+    nomeRegulamento="Regulamento do XI Campeonato Cearense de Orientação Sprint (2023)",
+    arquivoFonte="Documentos/2023/regulamentoCCOS.md",
+    artigos=ArtigosRegulamento(
+        pontuacao="Art. 37",
+        trocaCategoria="Art. 38",
+        voluntarios="Art. 37, § 3º",
+        voluntariosMinimo="Art. 37, § 3º",
+        classificacaoGeral="Art. 38",
+        desempateIndividual="Art. 38, Parágrafo Único",
+        clubes="Art. 39",
+        desempateClubes="Art. 39, Parágrafo Único",
+        premiacao="Art. 41, § 1º",
+        penalidadeChegada="Art. 22",
+        percursoAnulado="Art. 37, § 1º",
+        naoClassificado="Art. 37, § 2º",
+        descarte=None,
+    ),
+    tabelaPontos=TABELA_PONTOS_26_PRIMEIROS,
+    pontosDaPosicaoSeguinteEmDiante=10,
+    pontosParticipacao=1,
+    etapasRealizadasParaDescarte=None,
+    minimoMetadeArredondaPara="cima",
+    voluntarioContaEtapaDeApoioNoMinimo=False,
+    mediaVoluntarioDivideEntre="todasAsOutras",
+    arredondaMediaVoluntario=True,
+    desempateIndividual="primeirosLugares",
+    federacaoExigidaDoClube="FECORI",
+    voluntarioExigeMinimoMetade=False,
+    limiteAtletasPorCategoriaClube=None,
+)
+
+REGRAS_CCOS_2024 = RegrasRegulamento(
+    ano=2024,
+    competicao="CCOS",
+    edicaoRomana="XII",
+    nomeCompeticao=NOME_CCOS,
+    unidadeSingular="Percurso",
+    unidadePlural="Percursos",
+    ordinalUnidade="º",
+    nomeRegulamento="Regulamento do XII Campeonato Cearense de Orientação Sprint (2024)",
+    arquivoFonte="Documentos/2024/regulamentoCCOS.md",
+    artigos=ArtigosRegulamento(
+        pontuacao="Art. 37",
+        trocaCategoria="Art. 38",
+        voluntarios="Art. 37, § 3º",
+        voluntariosMinimo="Art. 37, § 3º",
+        classificacaoGeral="Art. 38",
+        desempateIndividual="Art. 38, Parágrafo Único",
+        clubes="Art. 39",
+        desempateClubes="Art. 39, Parágrafo Único",
+        premiacao="Art. 41, § 1º",
+        penalidadeChegada="Art. 22, Parágrafo Único",
+        percursoAnulado="Art. 37, § 1º",
+        naoClassificado="Art. 37, § 2º",
+        descarte=None,
+    ),
+    tabelaPontos=TABELA_PONTOS_26_PRIMEIROS,
+    pontosDaPosicaoSeguinteEmDiante=10,
+    pontosParticipacao=1,
+    etapasRealizadasParaDescarte=None,
+    minimoMetadeArredondaPara="cima",
+    voluntarioContaEtapaDeApoioNoMinimo=False,
+    mediaVoluntarioDivideEntre="todasAsOutras",
+    arredondaMediaVoluntario=True,
+    desempateIndividual="primeirosLugares",
+    federacaoExigidaDoClube="FECORI",
+    voluntarioExigeMinimoMetade=False,
+    limiteAtletasPorCategoriaClube=None,
+)
+
+REGRAS_CCOS_2027 = RegrasRegulamento(
+    ano=2027,
+    competicao="CCOS",
+    edicaoRomana="XIII",
+    nomeCompeticao=NOME_CCOS,
+    unidadeSingular="Percurso",
+    unidadePlural="Percursos",
+    ordinalUnidade="º",
+    nomeRegulamento="Regulamento das Competições Cearenses de Orientação (2027, em elaboração)",
+    arquivoFonte="Documentos/2027/regulamentoDasCompeticoesCearenses.md",
+    artigos=ArtigosRegulamento(
+        pontuacao="Art. 31",
+        trocaCategoria="Art. 32",
+        voluntarios="Art. 33, § 2º",
+        voluntariosMinimo="Art. 33, § 2º",
+        classificacaoGeral="Art. 34, § 2º",
+        desempateIndividual="Art. 34, § 2º",
+        clubes="Art. 35",
+        desempateClubes="Art. 35, Parágrafo Único",
+        premiacao="Art. 39, § 1º",
+        penalidadeChegada="Art. 23, Parágrafo Único",
+        percursoAnulado="Art. 31, § 2º",
+        naoClassificado="Art. 31, § 2º",
+        descarte=None,
+    ),
+    tabelaPontos=TABELA_PONTOS_26_PRIMEIROS,
+    pontosDaPosicaoSeguinteEmDiante=10,
+    pontosParticipacao=1,
+    etapasRealizadasParaDescarte=None,
+    minimoMetadeArredondaPara="baixo",
+    voluntarioContaEtapaDeApoioNoMinimo=True,
+    mediaVoluntarioDivideEntre="inscritas",
+    arredondaMediaVoluntario=True,
+    desempateIndividual="ultimoPercurso",
+    federacaoExigidaDoClube=None,
+    voluntarioExigeMinimoMetade=False,
+    limiteAtletasPorCategoriaClube=3,
+)
+
 REGRAS_POR_EDICAO: dict[tuple[int, str], RegrasRegulamento] = {
-    (r.ano, r.competicao): r for r in (REGRAS_CCO_2024, REGRAS_CCO_2025, REGRAS_CCO_2026)
+    (r.ano, r.competicao): r
+    for r in (
+        REGRAS_CCO_2024,
+        REGRAS_CCO_2025,
+        REGRAS_CCO_2026,
+        REGRAS_CCOS_2023,
+        REGRAS_CCOS_2024,
+        REGRAS_CCOS_2027,
+    )
 }
 
 

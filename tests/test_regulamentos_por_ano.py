@@ -60,15 +60,15 @@ class TestRegistroDeRegras(unittest.TestCase):
         self.assertIs(obterRegras(2024), REGRAS_CCO_2024)
         self.assertIs(obterRegras(2025), REGRAS_CCO_2025)
         self.assertIs(obterRegras(2026, "cco"), REGRAS_CCO_2026)
-        self.assertEqual(anosMapeados(), [2024, 2025, 2026])
+        self.assertEqual(anosMapeados(), [2023, 2024, 2025, 2026, 2027])
         self.assertEqual(REGRAS_CCO_2024.artigos.voluntarios, "Art. 36")
         self.assertEqual(REGRAS_CCO_2025.artigos.voluntarios, "Art. 36")
         self.assertEqual(REGRAS_CCO_2026.artigos.voluntarios, "Art. 33")
 
     def test_ano_sem_regras_e_recusado_sem_usar_ano_vizinho(self):
-        for ano in (2023, 2027):
+        for ano in (2022, 2023, 2027):
             with self.assertRaises(RegulamentoNaoMapeadoError) as ctx:
-                obterRegras(ano)
+                obterRegras(ano, "CCO")
             self.assertIn(str(ano), str(ctx.exception))
             self.assertIn("Regulamentos-de-Orientacao", str(ctx.exception))
 

@@ -111,14 +111,14 @@ class TestVerificadorPorCompeticao(unittest.TestCase):
                 self.assertTrue(any("convenção" in p for p in verif.problemas), invalido)
                 os.remove(caminhoInvalido)
 
-            # CCOS 2024 sem regras registradas em regulamentos.py: checar_regras_por_ano recusa.
-            pasta2024 = os.path.join(raiz, "Dados", "2024", "extraidos")
-            os.makedirs(pasta2024)
-            with open(os.path.join(pasta2024, "etapasHelgaCCOS.json"), "w", encoding="utf-8") as fh:
+            # CCOS 2022 sem regras registradas em regulamentos.py: checar_regras_por_ano recusa.
+            pasta2022 = os.path.join(raiz, "Dados", "2022", "extraidos")
+            os.makedirs(pasta2022)
+            with open(os.path.join(pasta2022, "etapasHelgaCCOS.json"), "w", encoding="utf-8") as fh:
                 json.dump(_jsonMinimo("HelgaDatCCOS.mdb"), fh)
             verif.problemas.clear()
             verif.checar_regras_por_ano(raiz)
-            self.assertTrue(any("CCOS 2024" in p for p in verif.problemas))
+            self.assertTrue(any("CCOS 2022" in p for p in verif.problemas))
 
 
 if __name__ == "__main__":

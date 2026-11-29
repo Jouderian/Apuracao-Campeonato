@@ -224,8 +224,15 @@ def _colunasEtapas(numeros: list[int]) -> dict[int, float]:
     return {et: X_ETAPA_DIR_ULTIMA - (len(numeros) - 1 - i) * passo for i, et in enumerate(numeros)}
 
 
-def _desenharCabecalho(page: Any, topo: float, colunas: dict[int, float], fonteNegrito: Fonte,
-                       fonteRegular: Fonte) -> None:
+def _desenharCabecalho(
+    page: Any,
+    topo: float,
+    colunas: dict[int, float],
+    fonteNegrito: Fonte,
+    fonteRegular: Fonte,
+    rotuloUnidade: str = "etapa",
+    ordinalUnidade: str = "ª",
+) -> None:
     import pymupdf as fitz
 
     page.draw_line(fitz.Point(X_ESQ, topo - 1.0), fitz.Point(X_DIR, topo - 1.0), color=PRETO, width=1.4)
@@ -237,7 +244,7 @@ def _desenharCabecalho(page: Any, topo: float, colunas: dict[int, float], fonteN
     _texto(page, X_ATLETA, X_CLUBE, y, "Atleta", fonteRegular, 12.0, "left", BRANCO)
     _texto(page, X_CLUBE, X_CLUBE + 80, y, "Clube", fonteRegular, 12.0, "left", BRANCO)
     for et, direita in colunas.items():
-        _texto(page, direita - 50, direita, y, f"{et}ª etapa", fonteRegular, 12.0, "right", BRANCO)
+        _texto(page, direita - 55, direita, y, f"{et}{ordinalUnidade} {rotuloUnidade}", fonteRegular, 11.0 if rotuloUnidade == "percurso" else 12.0, "right", BRANCO)
     _texto(page, X_TOTAL_DIR - 40, X_TOTAL_DIR, y, "Total", fonteRegular, 12.0, "right", BRANCO)
     _texto(page, X_PREMIO[0], X_PREMIO[1], y, "Premiação", fonteNegrito, 10.0, "center", BRANCO)
 
@@ -405,14 +412,19 @@ def gerarPdfResultadoIndividualFinal(
             if logoBytes:
                 page.insert_image(fitz.Rect(14.0, 27.0, 91.0, 104.0), stream=logoBytes, keep_proportion=True)
             _texto(page, 100.0, 740.0, 61.0, "Resultado Individual do", negrito, 25.0, "center", PRETO)
-            _texto(page, 100.0, 740.0, 93.0, f"{edicaoRomanos} Campeonato Cearense de Orientação", negrito, 25.0,
-                   "center", PRETO)
+            _texto(
+                page, 100.0, 740.0, 93.0, f"{edicaoRomanos} {regras.nomeCompeticao}", negrito,
+                21.0 if len(regras.nomeCompeticao) > 35 else 25.0, "center", PRETO,
+            )
             if caminhoLogoFecori and os.path.isfile(caminhoLogoFecori):
                 page.insert_image(fitz.Rect(700.0, 53.0, 826.0, 81.2), filename=caminhoLogoFecori, keep_proportion=True)
             else:
                 _texto(page, 700.0, 826.0, 76.0, "FECORI", negrito, 21.0, "right", (0.15, 0.15, 0.15))
         if linhasPagina or not paginaExtra or numeroPagina != len(paginas):
-            _desenharCabecalho(page, Y_CAB_PRIMEIRA if numeroPagina == 1 else Y_CAB_DEMAIS, colunas, negrito, regular)
+            _desenharCabecalho(
+                page, Y_CAB_PRIMEIRA if numeroPagina == 1 else Y_CAB_DEMAIS, colunas, negrito, regular,
+                regras.unidadeSingular.lower(), regras.ordinalUnidade,
+            )
         y = topoLinhas[numeroPagina - 1]
         for ficha, ultima in linhasPagina:
             _desenharLinha(page, ficha, y, indiceGlobal % 2 == 0, ultima, colunas, fontes, rotuloArt42)
