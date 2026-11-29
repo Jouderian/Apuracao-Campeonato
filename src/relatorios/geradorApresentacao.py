@@ -683,7 +683,9 @@ def gerarApresentacaoAnual(
     deck = _Deck(doc, fontes["regular"], fontes["bold"], f"{edicaoRomanos} Campeonato Cearense de Orientação · {atual.ano}")
     if caminhoLogoFecori and os.path.isfile(caminhoLogoFecori):
         deck.logos["fecori"] = caminhoLogoFecori
-    logo = carregarBytesLogoSemFundo(caminhoLogo)
+    # Aplicada sobre a cor do cartão da capa: sem máscara de transparência, o visualizador do GitHub a desenha.
+    corCartao = (round(CLARO[0] * 255), round(CLARO[1] * 255), round(CLARO[2] * 255))
+    logo = carregarBytesLogoSemFundo(caminhoLogo, corFundo=corCartao)
     if logo:
         deck.logos["edicao"] = logo
 
