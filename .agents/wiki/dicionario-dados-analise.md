@@ -4,14 +4,14 @@ description: Dicionário de dados da base SQLite de análise de desempenho — t
 
 # Dicionário de Dados da Base de Análise de Desempenho
 
-Última atualização: 2026-11-14
+Última atualização: 2026-11-29
 
-Leia esta página antes de consultar a base ([ADR-009](decisions/ADR-009-base-sqlite-gerada-para-analise-de-desempenho.md), [spec](../specs/analise-desempenho/spec.md)). A base é derivada dos JSON higienizados e não é versionada.
+Leia esta página antes de consultar a base ([ADR-009](decisions/ADR-009-base-sqlite-gerada-para-analise-de-desempenho.md), [ADR-010](decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md), [spec](../specs/analise-desempenho/spec.md)). A base é derivada dos JSON higienizados e não é versionada.
 
 ## Como gerar e consultar
 
 ```powershell
-python src/analises/gerarBase.py                       # cria Dados/analise/analiseCCO.sqlite a partir dos JSON
+python src/analises/gerarBase.py                       # cria Dados/analise/analise.sqlite a partir dos JSON
 python src/analises/consultar.py "SELECT ..."          # um único SELECT, somente leitura, até 200 linhas
 python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 ```
@@ -24,7 +24,7 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 2. **Ritmo** é em segundos por quilômetro (`ritmoSegundosPorKm`), arredondado ao segundo com a metade para cima; `ritmoTexto` mostra `m'ss"`. Só existe para quem concluiu (`statusCodigo` 0), com tempo e percurso com distância. Em empate exato de meio segundo o site do HelgaO pode diferir 1 s.
 3. **Comparação:** ritmos só se comparam dentro da mesma categoria ou do mesmo percurso. Não há ritmo ajustado pela subida.
 4. **Nulo é dado ausente, nunca zero:** `NULL` em distância, subida ou ritmo significa que o Helga não informou ou que não se pôde calcular. Não estime; explique a ausência (`motivoSemRitmo`).
-5. **`competitionId` repete-se entre anos:** una sempre por `ano` junto.
+5. **`competitionId` repete-se entre anos e competições:** una sempre por `ano` e `competicao` (`'CCO'` ou `'CCOS'`) juntos.
 6. **Cobertura:** 2024 e 2026 têm as quatro etapas, com percursos e parciais. Em 2025 entram só as etapas 1 e 4; as etapas 2 e 3 foram apuradas pela planilha do site e ficam fora. Na etapa 4 de 2024, muitas parciais ficaram em `ocorrenciaParcial` porque a soma não fecha o tempo oficial.
 7. **Distância do trecho** vem de `Controls.Distance` do Helga; a soma dos trechos fica de 0,3% a 1,7% abaixo da distância do percurso (8 percursos de 2026 medidos). O ritmo por trecho não reproduz exatamente o ritmo do percurso.
 8. **Parciais** valem a última leitura do chip e só são aceitas quando a soma fecha o tempo oficial (tolerância de 1 s); as demais estão em `ocorrenciaParcial`. Segundo o apurador, parte da diferença pode vir de relógios das bases das parciais fora de sincronia (hipótese não verificada nos dados).
@@ -37,7 +37,7 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
-| `chave` | TEXT | `aviso` (natureza informativa), `anos` (anos carregados) e `dicionario` (esta página). |
+| `chave` | TEXT | `aviso` (natureza informativa), `anos` (anos carregados), `competicoes` (competições carregadas) e `dicionario` (esta página). |
 | `valor` | TEXT | Valor da chave. |
 
 ### `fonte`
@@ -45,7 +45,8 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `arquivo` | TEXT | JSON higienizado lido (`etapasHelga<ano>.json`, `percursosHelga<ano>.json`, `parciaisHelga<ano>.json`). |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `arquivo` | TEXT | JSON higienizado lido (`etapasHelga<competicao>.json`, `percursosHelga<competicao>.json`, `parciaisHelga<competicao>.json`). |
 | `sha256` | TEXT | SHA-256 do arquivo original do Helga, o mesmo de `Dados/arquivosCongelados.sha256`. |
 
 ### `etapa`
@@ -53,10 +54,11 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `numeroEtapa` | INTEGER | Número da etapa no campeonato (1 a 4). |
-| `competitionId` | INTEGER | Identificador da etapa no Helga; repete-se entre anos. |
-| `data` | TEXT | Data da etapa, `AAAA-MM-DD`. |
-| `local` | TEXT | Local da etapa. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `numeroEtapa` | INTEGER | Número da etapa (CCO) ou do percurso (CCOS). |
+| `competitionId` | INTEGER | Identificador no Helga; repete-se entre anos e competições. |
+| `data` | TEXT | Data da etapa/percurso, `AAAA-MM-DD`. |
+| `local` | TEXT | Local da etapa/percurso. |
 | `clubeOrganizadorSigla` | TEXT | Sigla do clube organizador. |
 
 ### `percurso`
@@ -64,9 +66,10 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `competitionId` | INTEGER | Etapa do percurso. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `competitionId` | INTEGER | Etapa/percurso do percurso. |
 | `percursoId` | INTEGER | Identificador do percurso no Helga. |
-| `numero` | INTEGER | Número do percurso na etapa. |
+| `numero` | INTEGER | Número do percurso. |
 | `distanciaM` | INTEGER | Distância do percurso em metros (`Parcours.Length`); nulo quando não informada. |
 | `subidaM` | INTEGER | Subida do percurso em metros (`Parcours.Climbing`); nulo quando não informada (zero no Helga). |
 
@@ -75,7 +78,8 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `numeroEtapa` | INTEGER | Número da etapa. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `numeroEtapa` | INTEGER | Número da etapa/percurso. |
 | `competitionId` | INTEGER | Etapa no Helga. |
 | `runnerPk` | INTEGER | Identificador do atleta no Helga (chave junto com `ano` e `competitionId`). |
 | `cbo` | INTEGER | Número CBO do atleta, a chave para acompanhar o atleta entre etapas e anos. |
@@ -96,7 +100,8 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `competitionId` | INTEGER | Etapa no Helga. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `competitionId` | INTEGER | Etapa/percurso no Helga. |
 | `runnerPk` | INTEGER | Atleta no Helga; liga-se a `participacao`. |
 | `ordem` | INTEGER | Ordem do trecho na leitura, a partir de 1 (o primeiro parte da largada). |
 | `codigoPosto` | INTEGER | Código do posto em que o trecho termina; 999 é a chegada. |
@@ -111,7 +116,8 @@ python src/analises/consultar.py "SELECT ..." --limite 1000 --json
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `competitionId` | INTEGER | Etapa no Helga. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `competitionId` | INTEGER | Etapa/percurso no Helga. |
 | `runnerPk` | INTEGER | Atleta no Helga. |
 | `motivo` | TEXT | Por que as parciais não foram aceitas ou conferem só em parte, por exemplo a soma das parciais divergir do tempo oficial. |
 
@@ -122,7 +128,8 @@ Participações que têm ritmo, com data e local da etapa. Use-a para comparar r
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `numeroEtapa` | INTEGER | Número da etapa. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `numeroEtapa` | INTEGER | Número da etapa/percurso. |
 | `data` | TEXT | Data da etapa. |
 | `local` | TEXT | Local da etapa. |
 | `categoria` | TEXT | Categoria disputada. |
@@ -142,7 +149,8 @@ Trechos que têm ritmo (sequência de postos conferida e distância do trecho co
 | Coluna | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `ano` | INTEGER | Ano da edição. |
-| `numeroEtapa` | INTEGER | Número da etapa. |
+| `competicao` | TEXT | Competição (`CCO` ou `CCOS`). |
+| `numeroEtapa` | INTEGER | Número da etapa/percurso. |
 | `categoria` | TEXT | Categoria disputada. |
 | `nome` | TEXT | Nome do atleta. |
 | `cbo` | INTEGER | Número CBO do atleta. |

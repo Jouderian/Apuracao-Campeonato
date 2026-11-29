@@ -1,6 +1,6 @@
 # Base de análise de desempenho
 
-Esta pasta recebe a base SQLite `analiseCCO.sqlite`, derivada dos JSON higienizados de `Dados/<ano>/extraidos/`. Ela **não é versionada** (fica no `.gitignore`) e se recria quando precisar. A análise é informativa e não faz parte da apuração do campeonato.
+Esta pasta recebe a base SQLite `analise.sqlite`, derivada dos JSON higienizados de `Dados/<ano>/extraidos/` (CCO e CCOS). Ela **não é versionada** (fica no `.gitignore`) e se recria quando precisar. A análise é informativa e não faz parte da apuração do campeonato.
 
 ## Gerar a base
 
@@ -8,12 +8,12 @@ Esta pasta recebe a base SQLite `analiseCCO.sqlite`, derivada dos JSON higieniza
 python src/analises/gerarBase.py
 ```
 
-Lê os JSON de todos os anos, confere o hash de cada um no manifesto e grava `Dados/analise/analiseCCO.sqlite`. Rode de novo depois de qualquer nova extração.
+Lê os JSON de todos os anos e competições, confere o hash de cada um no manifesto e grava `Dados/analise/analise.sqlite`. Rode de novo depois de qualquer nova extração.
 
 ## Consultar
 
 ```powershell
-python src/analises/consultar.py "SELECT nome, ritmoTexto FROM vwRitmo WHERE ano = 2026 AND numeroEtapa = 4 AND categoria = 'H Adulto E' ORDER BY ritmoSegundosPorKm"
+python src/analises/consultar.py "SELECT nome, ritmoTexto FROM vwRitmo WHERE ano = 2026 AND competicao = 'CCO' AND numeroEtapa = 4 AND categoria = 'H Adulto E' ORDER BY ritmoSegundosPorKm"
 ```
 
 A consulta é somente leitura (só `SELECT`), limitada a 200 linhas por padrão (`--limite`) e pode sair em JSON (`--json`).

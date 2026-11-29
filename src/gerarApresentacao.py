@@ -33,7 +33,7 @@ from src.extracaoAccess.validarEntrada import (
     validarDadosParciais,
     validarDadosPercursos,
 )
-from src.relatorios.geradorApresentacao import gerarApresentacaoAnual
+from src.relatorios.geradorApresentacao import BlocoCompeticao, gerarApresentacaoAnual
 
 PASTA_DADOS = os.path.join(RAIZ, "Dados")
 ANOS_NO_COMPARATIVO = 3
@@ -51,56 +51,82 @@ def _lerOpcional(caminho: str, validar: Callable[[Any], None], ano: int) -> dict
     return dados
 
 
-def carregarEdicao(ano: int) -> tuple[EstatisticasEdicao, list[str]]:
-    """Estatísticas de um ano e os arquivos usados; levanta ValueError/OSError se uma entrada for recusada."""
-    dadosHelga, usados = carregarDadosDoAno(ano, PASTA_DADOS, COMPETICAO)
+def carregarEdicao(ano: int, competicao: str = COMPETICAO) -> tuple[EstatisticasEdicao, list[str]]:
+    """Estatísticas de um ano/competição e os arquivos usados; levanta ValueError/OSError se recusar."""
+    dadosHelga, usados = carregarDadosDoAno(ano, PASTA_DADOS, competicao)
     pastaAno = os.path.join(PASTA_DADOS, str(ano))
-    caminhoVoluntarios = os.path.join(pastaAno, "entradas", nomeArquivoVoluntarios(COMPETICAO))
+    caminhoVoluntarios = os.path.join(pastaAno, "entradas", nomeArquivoVoluntarios(competicao))
     voluntarios = None
     if os.path.isfile(caminhoVoluntarios):
         with open(caminhoVoluntarios, encoding="utf-8") as fh:
             voluntarios = lerVoluntariosMarkdown(fh.read())
         usados.append(os.path.basename(caminhoVoluntarios))
     extraidos = os.path.join(pastaAno, "extraidos")
-    nomePerc = nomeArquivoPercursos(COMPETICAO)
-    nomeParc = nomeArquivoParciais(COMPETICAO)
+    nomePerc = nomeArquivoPercursos(competicao)
+    nomeParc = nomeArquivoParciais(competicao)
     percursos = _lerOpcional(os.path.join(extraidos, nomePerc), validarDadosPercursos, ano)
     parciais = _lerOpcional(os.path.join(extraidos, nomeParc), validarDadosParciais, ano)
     usados += [nome for nome, d in ((nomePerc, percursos), (nomeParc, parciais)) if d]
     return calcularEstatisticas(ano, dadosHelga, voluntarios, percursos, parciais), usados
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Gera a apresentação anual do CCO (estatísticas de participação).")
-    parser.add_argument("--ano", type=int, required=True, help="Ano da edição (ex.: 2026)")
-    args = parser.parse_args()
-
-    if not os.path.isfile(os.path.join(PASTA_DADOS, str(args.ano), "extraidos", nomeArquivoEtapas(COMPETICAO))):
-        print(f"Dados extraídos de {args.ano} não encontrados em Dados/{args.ano}/extraidos/.", file=sys.stderr)
-        return 1
-
+def _carregarHistoricoCompeticao(anoAlvo: int, competicao: str) -> tuple[list[EstatisticasEdicao], list[str]] | None:
+    if not os.path.isfile(os.path.join(PASTA_DADOS, str(anoAlvo), "extraidos", nomeArquivoEtapas(competicao))):
+        return None
     edicoes: list[EstatisticasEdicao] = []
     notas: list[str] = []
-    for ano in range(args.ano - ANOS_NO_COMPARATIVO + 1, args.ano + 1):
-        if not os.path.isfile(os.path.join(PASTA_DADOS, str(ano), "extraidos", nomeArquivoEtapas(COMPETICAO))):
+    for ano in range(anoAlvo - ANOS_NO_COMPARATIVO + 1, anoAlvo + 1):
+        if not os.path.isfile(os.path.join(PASTA_DADOS, str(ano), "extraidos", nomeArquivoEtapas(competicao))):
             continue
         try:
-            estatisticas, usados = carregarEdicao(ano)
+            estatisticas, usados = carregarEdicao(ano, competicao)
         except (ValueError, OSError) as erro:
-            if ano == args.ano:
-                print(f"Entrada de {ano} recusada: {erro}", file=sys.stderr)
-                return 1
-            print(f"ATENÇÃO: {ano} fica fora do comparativo (entrada recusada: {erro}).", file=sys.stderr)
+            if ano == anoAlvo:
+                raise
+            print(f"ATENÇÃO: {competicao} {ano} fica fora do comparativo (entrada recusada: {erro}).", file=sys.stderr)
             continue
         edicoes.append(estatisticas)
         if any(
-            nome.startswith("etapasHelgaWeb") and extrairCompeticaoDoArquivoExtraido(nome) == COMPETICAO
+            nome.startswith("etapasHelgaWeb") and extrairCompeticaoDoArquivoExtraido(nome) == competicao
             for nome in usados
         ):
             notas.append(f"Em {ano}, parte das etapas vem da planilha do site do Helga (fonte complementar, ADR-006).")
-        print(f"  - {ano}: {', '.join(usados)}")
+        print(f"  - {competicao} {ano}: {', '.join(usados)}")
+    return edicoes, notas
 
-    edicao = obterEdicaoRomana(args.ano)
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Gera a apresentação anual única (CCO e CCOS).")
+    parser.add_argument("--ano", type=int, required=True, help="Ano da edição (ex.: 2026)")
+    args = parser.parse_args()
+
+    try:
+        historicoCco = _carregarHistoricoCompeticao(args.ano, "CCO")
+    except (ValueError, OSError) as erro:
+        print(f"Entrada de CCO {args.ano} recusada: {erro}", file=sys.stderr)
+        return 1
+    if historicoCco is None:
+        print(f"Dados extraídos de {args.ano} não encontrados em Dados/{args.ano}/extraidos/.", file=sys.stderr)
+        return 1
+    edicoes, notas = historicoCco
+
+    blocosExtras: list[BlocoCompeticao] = []
+    try:
+        historicoCcos = _carregarHistoricoCompeticao(args.ano, "CCOS")
+    except (ValueError, OSError) as erro:
+        print(f"Entrada de CCOS {args.ano} recusada: {erro}", file=sys.stderr)
+        return 1
+    if historicoCcos is not None:
+        edicoesCcos, notasCcos = historicoCcos
+        blocosExtras.append(BlocoCompeticao(
+            competicao="CCOS",
+            edicaoRomanos=obterEdicaoRomana(args.ano, "CCOS"),
+            edicoes=edicoesCcos,
+            caminhoLogo=localizarLogoEdicao(args.ano, "CCOS"),
+            notasComparativo=notasCcos,
+        ))
+
+    edicao = obterEdicaoRomana(args.ano, "CCO")
     saida = os.path.join(PASTA_DADOS, str(args.ano), "apresentacao.pdf")
     try:
         slides = gerarApresentacaoAnual(
@@ -108,13 +134,15 @@ def main() -> int:
             caminhoLogo=localizarLogoEdicao(args.ano, COMPETICAO),
             caminhoLogoFecori=localizarLogoFecori(),
             notasComparativo=notas,
+            blocosExtras=blocosExtras,
         )
     except ValueError as erro:
         print(f"Apresentação não gerada: {erro}", file=sys.stderr)
         return 1
     anos = ", ".join(str(e.ano) for e in edicoes)
-    print(f"Apresentação do {edicao} {COMPETICAO} ({args.ano}): {os.path.relpath(saida, RAIZ)} "
-          f"({slides} slides; comparativo: {anos})")
+    extrasDesc = f"; extras: {', '.join(b.competicao for b in blocosExtras)}" if blocosExtras else ""
+    print(f"Apresentação {args.ano}: {os.path.relpath(saida, RAIZ)} "
+          f"({slides} slides; comparativo CCO: {anos}{extrasDesc})")
     return 0
 
 

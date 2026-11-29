@@ -50,4 +50,4 @@ A apresentação passou a ser feita a cada apuração (pedido do apurador em 202
 - [x] `python src/gerarApresentacao.py --ano 2026` gera `Dados/2026/apresentacao.pdf` com os 11 slides.
 - [x] Comparativo de 2026 com 2025 (banco mais planilha do site) e 2024.
 - [x] Testes sintéticos das definições (participação, unificação de CBO, sem clube, níveis, média, frequência, comparativo) e da geração do PDF (`tests/test_apresentacao_anual.py`).
-- [ ] Leitura multi-competição (`CCO` e `CCOS`) em `gerarApresentacao.py` e geração do bloco CCOS na apresentação única anual ([ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)).
+- [x] Leitura multi-competição (`CCO` e `CCOS`) em `gerarApresentacao.py` e geração do bloco CCOS na apresentação única anual ([ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)).

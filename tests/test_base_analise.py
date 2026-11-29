@@ -147,6 +147,21 @@ class TestGerarBase(BaseTemporaria):
             self.assertNotIn(proibida, colunas)
 
 
+    def test_cco_e_ccos_no_mesmo_ano_com_mesmos_ids_nao_colidem(self):
+        cco = _dadosAno()
+        ccos = _dadosAno()
+        ccos.competicao = "CCOS"
+        ccos.fontes = [("etapasHelgaCCOS.json", HASH)]
+        caminho = os.path.join(self._pasta.name, "multi.sqlite")
+        construirBase(caminho, [cco, ccos])
+        _, linhas, _ = consultar(
+            caminho, "SELECT competicao, COUNT(*) FROM participacao GROUP BY competicao ORDER BY competicao",
+        )
+        self.assertEqual(linhas, [("CCO", 4), ("CCOS", 4)])
+        _, metas, _ = consultar(caminho, "SELECT valor FROM metadado WHERE chave = 'competicoes'")
+        self.assertEqual(metas, [("CCO,CCOS",)])
+
+
 class TestConsultar(BaseTemporaria):
     def test_so_aceita_select_ou_with(self):
         for sql in ("INSERT INTO etapa (ano) VALUES (1)", "DROP TABLE participacao", "DELETE FROM participacao",
