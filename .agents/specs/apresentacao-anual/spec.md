@@ -44,7 +44,7 @@ A apresentação passou a ser feita a cada apuração (pedido do apurador em 202
 8. Percursos por etapa (só com `percursosHelga<ano>.json`).
 9. Evolução dos últimos três anos (os que tiverem dados), com a variação do último ano.
 10. Voluntários por etapa (só com `voluntariosCCO.md`).
-11. Encerramento.
+11. Encerramento, com a logo da FECORI (e não a da edição, pois a apresentação também cobrirá o CCOS; decisão do apurador em 2026-11-28).
 
 ## Fora de Escopo
 - Classificação e pontos de clubes ou de atletas.

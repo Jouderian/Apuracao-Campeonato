@@ -570,9 +570,9 @@ def _encerramento(deck: _Deck, edicao: str) -> None:
     import pymupdf as fitz
 
     page = deck.novoSlide(ESCURO)
-    if deck.logos.get("edicao"):
+    if deck.logos.get("fecori"):
         _retangulo(page, X0, 110, 344, 430, CLARO, 0.06)
-        page.insert_image(fitz.Rect(X0 + 20, 130, 324, 410), stream=deck.logos["edicao"], keep_proportion=True)
+        page.insert_image(fitz.Rect(X0 + 20, 130, 324, 410), filename=deck.logos["fecori"], keep_proportion=True)
         x = 400.0
     else:
         x = X0
