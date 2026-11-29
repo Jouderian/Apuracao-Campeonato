@@ -571,9 +571,10 @@ def _encerramento(deck: _Deck, edicao: str) -> None:
 
     page = deck.novoSlide(ESCURO)
     if deck.logos.get("fecori"):
-        _retangulo(page, X0, 110, 344, 430, CLARO, 0.06)
-        page.insert_image(fitz.Rect(X0 + 20, 130, 324, 410), filename=deck.logos["fecori"], keep_proportion=True)
-        x = 400.0
+        # Cartão horizontal, na proporção da logo da FECORI, alinhado ao bloco de texto.
+        _retangulo(page, X0, 218, X0 + 300, 318, CLARO, 0.06)
+        page.insert_image(fitz.Rect(X0 + 16, 230, X0 + 284, 306), filename=deck.logos["fecori"], keep_proportion=True)
+        x = X0 + 340
     else:
         x = X0
     deck.texto(page, x, X1, 270, "Muito obrigado!", 54, CLARO, negrito=True)
