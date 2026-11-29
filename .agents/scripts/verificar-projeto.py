@@ -175,6 +175,7 @@ def checar_extraidos_validos(raiz):
     sys.path.insert(0, raiz)
     from src.extracaoAccess.validarEntrada import (
         EntradaInvalidaError,
+        extrairCompeticaoDoArquivoExtraido,
         validarDadosHelga,
         validarDadosParciais,
         validarDadosPercursos,
@@ -189,7 +190,9 @@ def checar_extraidos_validos(raiz):
             if not nome.endswith('.json'):
                 continue
             rel = f'Dados/{ano}/extraidos/{nome}'
-            # percursosHelga<ano>.json e parciaisHelga<ano>.json (análise de desempenho) têm estrutura própria.
+            if extrairCompeticaoDoArquivoExtraido(nome) is None:
+                falha(rel, 0, 'nome fora da convenção com competição (CCO/CCOS)')
+            # percursosHelga<comp>.json e parciaisHelga<comp>.json (análise) têm estrutura própria.
             if nome.startswith('percursosHelga'):
                 validar = validarDadosPercursos
             elif nome.startswith('parciaisHelga'):
@@ -208,10 +211,11 @@ def ler_json(caminho):
 
 
 # --------------------------------------------------------------------------
-# 4c-bis. Regulamento do ano: todo ano com dados extraídos precisa ter regras registradas (ADR-005).
+# 4c-bis. Regulamento do ano e da competição: todo extraído precisa ter regras registradas (ADR-005 e ADR-010).
 # --------------------------------------------------------------------------
 def checar_regras_por_ano(raiz):
     sys.path.insert(0, raiz)
+    from src.extracaoAccess.validarEntrada import extrairCompeticaoDoArquivoExtraido
     from src.motorCalculo.regulamentos import RegulamentoNaoMapeadoError, obterRegras
 
     pasta_dados = os.path.join(raiz, 'Dados')
@@ -219,12 +223,22 @@ def checar_regras_por_ano(raiz):
         pasta = os.path.join(pasta_dados, ano, 'extraidos')
         if not ano.isdigit() or not os.path.isdir(pasta):
             continue
-        if not any(n.endswith('.json') for n in os.listdir(pasta)):
+        competicoes = sorted({
+            comp
+            for nome in os.listdir(pasta)
+            if nome.endswith('.json') and (comp := extrairCompeticaoDoArquivoExtraido(nome)) is not None
+        })
+        if not competicoes:
             continue
-        try:
-            obterRegras(int(ano))
-        except RegulamentoNaoMapeadoError as erro:
-            falha(f'Dados/{ano}/extraidos', 0, f'ano sem regras do regulamento registradas: {erro}')
+        for competicao in competicoes:
+            try:
+                obterRegras(int(ano), competicao)
+            except RegulamentoNaoMapeadoError as erro:
+                falha(
+                    f'Dados/{ano}/extraidos',
+                    0,
+                    f'ano/competição sem regras do regulamento registradas ({competicao} {ano}): {erro}',
+                )
 
 
 # --------------------------------------------------------------------------

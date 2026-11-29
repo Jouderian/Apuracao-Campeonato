@@ -52,7 +52,7 @@ PASTA_DADOS = os.path.join(RAIZ, "Dados")
 
 
 def _dadosReais2026() -> dict:
-    with open(os.path.join(PASTA_DADOS, "2026", "extraidos", "etapasHelga2026.json"), encoding="utf-8") as fh:
+    with open(os.path.join(PASTA_DADOS, "2026", "extraidos", "etapasHelgaCCO.json"), encoding="utf-8") as fh:
         return json.load(fh)
 
 

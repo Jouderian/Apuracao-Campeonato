@@ -11,6 +11,11 @@ if RAIZ not in sys.path:
 
 from src.extracaoAccess.leitorVoluntarios import lerVoluntariosMarkdown
 from src.extracaoAccess.mesclarComplemento import carregarDadosDoAno
+from src.extracaoAccess.validarEntrada import (
+    nomeArquivoEtapas,
+    nomeArquivoPlanilhaApuracao,
+    nomeArquivoVoluntarios,
+)
 from src.motorCalculo.pontuacao import apurarCampeonatoCCO, diagnosticarEtapas
 from src.motorCalculo.regulamentos import RegulamentoNaoMapeadoError, obterRegras
 from src.relatorios.geradorExcelPdf import (
@@ -112,8 +117,8 @@ def main() -> int:
         return 1
 
     pastaAno = os.path.join(RAIZ, 'Dados', str(args.ano))
-    arqEtapas = os.path.join(pastaAno, 'extraidos', f'etapasHelga{args.ano}.json')
-    arqVoluntariosMd = os.path.join(pastaAno, 'entradas', f'voluntarios{args.competicao}.md')
+    arqEtapas = os.path.join(pastaAno, 'extraidos', nomeArquivoEtapas(args.competicao))
+    arqVoluntariosMd = os.path.join(pastaAno, 'entradas', nomeArquivoVoluntarios(args.competicao))
 
     if not os.path.isfile(arqEtapas):
         print(f"Arquivo extraído não encontrado: {arqEtapas}", file=sys.stderr)
@@ -121,7 +126,7 @@ def main() -> int:
 
     try:
         # JSON do banco + complementos (ex.: planilha do site do Helga), cada um validado e com hash conferido
-        dadosHelga, arquivosUsados = carregarDadosDoAno(args.ano, os.path.join(RAIZ, 'Dados'))
+        dadosHelga, arquivosUsados = carregarDadosDoAno(args.ano, os.path.join(RAIZ, 'Dados'), args.competicao)
     except (ValueError, OSError) as erro:
         print(f"Entrada recusada ({arqEtapas}): {erro}", file=sys.stderr)
         return 1
@@ -147,7 +152,7 @@ def main() -> int:
 
     arqClubesMd = os.path.join(pastaResultados, f'resultadoClubes{args.competicao}.md')
     arqIndivMd = os.path.join(pastaResultados, f'resultadoIndividual{args.competicao}.md')
-    nomePlanilha = f'apuracaoCampeonato{args.ano}.xlsx'
+    nomePlanilha = nomeArquivoPlanilhaApuracao(args.competicao)
     arqXlsx = os.path.join(pastaResultados, nomePlanilha)
     arqParcialPdf = os.path.join(pastaResultados, f'resultadoParcial{args.competicao}.pdf')
     arqIndivPdf = os.path.join(pastaResultados, f'resultadoIndividual{args.competicao}.pdf')

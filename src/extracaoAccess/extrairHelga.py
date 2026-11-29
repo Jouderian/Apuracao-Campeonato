@@ -17,6 +17,12 @@ if RAIZ not in sys.path:
     sys.path.insert(0, RAIZ)
 
 from src.extracaoAccess.leitorVoluntarios import lerVoluntariosMarkdown
+from src.extracaoAccess.validarEntrada import (
+    COMPETICOES_VALIDAS,
+    nomeArquivoBanco,
+    nomeArquivoEtapas,
+    nomeArquivoVoluntarios,
+)
 
 
 def calcularSha256(caminhoArquivo: str) -> str:
@@ -196,13 +202,19 @@ $out | ConvertTo-Json -Depth 6 -Compress
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Extrai dados higienizados do HelgaDat.mdb para JSON."
+        description="Extrai dados higienizados do banco Helga (.mdb/.accdb) para JSON."
     )
     parser.add_argument(
         "--ano",
         type=int,
         default=None,
         help="Ano da edição do campeonato (preenche caminhos padrão de mdb, saida e voluntarios)",
+    )
+    parser.add_argument(
+        "--competicao",
+        choices=list(COMPETICOES_VALIDAS),
+        default="CCO",
+        help="Competição do banco (CCO ou CCOS)",
     )
     parser.add_argument(
         "--mdb",
@@ -222,9 +234,9 @@ def main() -> int:
     args = parser.parse_args()
 
     ano = args.ano or 2026
-    caminhoMdb = args.mdb or f"Dados/{ano}/entradas/HelgaDat.mdb"
-    caminhoSaida = args.saida or f"Dados/{ano}/extraidos/etapasHelga{ano}.json"
-    caminhoVoluntarios = args.voluntarios or f"Dados/{ano}/entradas/voluntariosCCO.md"
+    caminhoMdb = args.mdb or f"Dados/{ano}/entradas/{nomeArquivoBanco(args.competicao)}"
+    caminhoSaida = args.saida or f"Dados/{ano}/extraidos/{nomeArquivoEtapas(args.competicao)}"
+    caminhoVoluntarios = args.voluntarios or f"Dados/{ano}/entradas/{nomeArquivoVoluntarios(args.competicao)}"
 
     if not os.path.isfile(caminhoMdb):
         print(f"Arquivo não encontrado: {caminhoMdb}", file=sys.stderr)

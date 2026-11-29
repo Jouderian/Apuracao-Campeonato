@@ -17,8 +17,11 @@ if RAIZ not in sys.path:
 
 from src.analises.ritmo import RitmoAtleta, calcularRitmos, formatarRitmo  # noqa: E402
 from src.extracaoAccess.validarEntrada import (  # noqa: E402
+    COMPETICOES_VALIDAS,
     EntradaInvalidaError,
     conferirHashNoManifesto,
+    nomeArquivoEtapas,
+    nomeArquivoPercursos,
     validarDadosHelga,
     validarDadosPercursos,
 )
@@ -41,6 +44,9 @@ def _linha(r: RitmoAtleta) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ritmo médio por participação (informativo).")
     parser.add_argument("--ano", type=int, default=2026, help="Ano da edição")
+    parser.add_argument(
+        "--competicao", choices=list(COMPETICOES_VALIDAS), default="CCO", help="Competição (CCO ou CCOS)",
+    )
     parser.add_argument("--etapa", type=int, default=None, help="Mostra só esta etapa")
     parser.add_argument("--categoria", default=None, help="Mostra só esta categoria (nome exato)")
     args = parser.parse_args()
@@ -48,8 +54,8 @@ def main() -> int:
     pastaDados = os.path.join(RAIZ, "Dados")
     pastaExtraidos = os.path.join(pastaDados, str(args.ano), "extraidos")
     try:
-        dadosEtapas = _lerJson(os.path.join(pastaExtraidos, f"etapasHelga{args.ano}.json"))
-        dadosPercursos = _lerJson(os.path.join(pastaExtraidos, f"percursosHelga{args.ano}.json"))
+        dadosEtapas = _lerJson(os.path.join(pastaExtraidos, nomeArquivoEtapas(args.competicao)))
+        dadosPercursos = _lerJson(os.path.join(pastaExtraidos, nomeArquivoPercursos(args.competicao)))
         validarDadosHelga(dadosEtapas)
         validarDadosPercursos(dadosPercursos)
         conferirHashNoManifesto(dadosEtapas, args.ano, pastaDados)

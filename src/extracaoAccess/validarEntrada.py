@@ -11,6 +11,65 @@ from typing import Any
 NOME_MANIFESTO = "arquivosCongelados.sha256"
 PADRAO_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 TAMANHO_MAXIMO_TEXTO = 200
+COMPETICOES_VALIDAS: tuple[str, ...] = ("CCO", "CCOS")
+# CCOS antes de CCO para que a alternância não capture apenas o prefixo "CCO".
+PADRAO_ARQUIVO_EXTRAIDO = re.compile(
+    r"^(?:etapasHelgaWeb|etapasHelga|percursosHelga|parciaisHelga)(CCOS|CCO)(?:[-_][^.]+)?\.json$"
+)
+
+
+def normalizarCompeticao(competicao: str) -> str:
+    """Valida e normaliza a sigla da competição (`CCO` ou `CCOS`)."""
+    sigla = competicao.strip().upper()
+    if sigla not in COMPETICOES_VALIDAS:
+        raise ValueError(f"competição inválida: {competicao!r} (esperado: {', '.join(COMPETICOES_VALIDAS)})")
+    return sigla
+
+
+def nomeArquivoBanco(competicao: str = "CCO", extensao: str = ".mdb") -> str:
+    """Retorna o nome do banco bruto Access da competição (`HelgaDatCCO.mdb` ou `HelgaDatCCOS.mdb`)."""
+    return f"HelgaDat{normalizarCompeticao(competicao)}{extensao}"
+
+
+def nomeArquivoPlanilhaWeb(competicao: str = "CCO") -> str:
+    """Retorna o nome da planilha exportada do site do Helga para a competição."""
+    return f"exportadoSiteHelga{normalizarCompeticao(competicao)}.xlsx"
+
+
+def nomeArquivoVoluntarios(competicao: str = "CCO") -> str:
+    """Retorna o nome do Markdown de voluntários e ajustes da competição."""
+    return f"voluntarios{normalizarCompeticao(competicao)}.md"
+
+
+def nomeArquivoEtapas(competicao: str = "CCO") -> str:
+    """Retorna o nome do JSON principal de etapas/percursos extraídos do banco."""
+    return f"etapasHelga{normalizarCompeticao(competicao)}.json"
+
+
+def nomeArquivoEtapasWeb(competicao: str = "CCO") -> str:
+    """Retorna o nome do JSON complementar extraído da planilha do site do Helga."""
+    return f"etapasHelgaWeb{normalizarCompeticao(competicao)}.json"
+
+
+def nomeArquivoPercursos(competicao: str = "CCO") -> str:
+    """Retorna o nome do JSON de percursos (análise de desempenho, Camada A)."""
+    return f"percursosHelga{normalizarCompeticao(competicao)}.json"
+
+
+def nomeArquivoParciais(competicao: str = "CCO") -> str:
+    """Retorna o nome do JSON de parciais (análise de desempenho, Camada B)."""
+    return f"parciaisHelga{normalizarCompeticao(competicao)}.json"
+
+
+def nomeArquivoPlanilhaApuracao(competicao: str = "CCO") -> str:
+    """Retorna o nome da planilha Excel de apuração da competição."""
+    return f"apuracaoCampeonato{normalizarCompeticao(competicao)}.xlsx"
+
+
+def extrairCompeticaoDoArquivoExtraido(nomeArquivo: str) -> str | None:
+    """Extrai `CCO` ou `CCOS` do nome de um JSON extraído; `None` se fora do padrão."""
+    correspondencia = PADRAO_ARQUIVO_EXTRAIDO.match(nomeArquivo)
+    return correspondencia.group(1) if correspondencia else None
 
 # Nomes de campo que nunca podem aparecer no JSON versionado (dados pessoais além do mínimo, LGPD).
 CAMPOS_PROIBIDOS: frozenset[str] = frozenset({

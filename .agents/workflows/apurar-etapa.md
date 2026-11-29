@@ -5,7 +5,7 @@ description: Passo a passo para importar o arquivo .mdb/.accdb de uma etapa, con
 # Workflow: Apurar Etapa ou Ajustar Resultado do Campeonato
 
 Este procedimento deve ser executado:
-- **A cada nova etapa apurada** no banco do Helga (`HelgaDat.mdb`);
+- **A cada nova etapa apurada** no banco do Helga (`HelgaDat<competicao>.mdb`);
 - **Sempre que novos voluntários ou árbitros forem informados** pelas equipes organizadoras ou pela FECORI;
 - **Quando a FECORI demandar ajustes** cadastrais ou de apuração;
 - **Todos os anos**, ao iniciar uma nova edição do campeonato.
@@ -21,7 +21,7 @@ Este repositório complementa o [Regulamentos-de-Orientacao](https://github.com/
 
 ## 1. Preparar Entradas e Logo da Edição
 
-1. Salve o arquivo `.mdb` ou `.accdb` atualizado localmente em `Dados/<ano>/entradas/` (ex.: `Dados/2026/entradas/HelgaDat.mdb`). Na pasta `entradas/` ficam apenas o arquivo `.mdb` (ignorado pelo Git por LGPD) e o arquivo Markdown de voluntários (`voluntariosCCO.md`).
+1. Salve o arquivo `.mdb` ou `.accdb` atualizado localmente em `Dados/<ano>/entradas/` (ex.: `Dados/2026/entradas/HelgaDatCCO.mdb`). Na pasta `entradas/` ficam apenas o arquivo `.mdb` (ignorado pelo Git por LGPD) e o arquivo Markdown de voluntários (`voluntariosCCO.md` ou `voluntariosCCOS.md`).
 2. Certifique-se de que a logo oficial da edição esteja em `Dados/<ano>/logoCCO.jpeg` (copiada do repositório `Regulamentos-de-Orientacao/Documentos/<ano>/logoCCO.jpeg`). Os PDFs finais também usam `Dados/logoFECORI.png` e os brasões em `Dados/brasoes/<sigla>.png`; clube sem arquivo de brasão sai sem imagem.
 
 ## 2. Registrar ou Atualizar Voluntários e Árbitros em Markdown
@@ -33,19 +33,19 @@ Atualize a tabela em `Dados/<ano>/entradas/voluntariosCCO.md` conforme a relaç�
 Se o arquivo `.mdb` tiver sido atualizado, execute a extração para gerar o snapshot JSON higienizado em `Dados/<ano>/extraidos/` e atualize o hash SHA-256 em [`Dados/arquivosCongelados.sha256`](../../Dados/arquivosCongelados.sha256):
 
 ```powershell
-python src/extracaoAccess/extrairHelga.py --mdb "Dados/2026/entradas/HelgaDat.mdb" --saida "Dados/2026/extraidos/etapasHelga2026.json"
+python src/extracaoAccess/extrairHelga.py --ano 2026 --competicao CCO
 ```
 
 ## 3b. Etapa sem banco utilizável: planilha do site do Helga (quando for o caso)
 
-Se o banco de uma etapa se perdeu ou veio sem resultados, use a planilha exportada do site de resultados do Helga ([spec](../specs/web-results-ingestion/spec.md), [ADR-006](../wiki/decisions/ADR-006-planilha-do-site-helga-como-fonte-complementar.md)). Ela deve ter, por etapa, uma aba `listaPartidaEtapa<N>` e uma `resultadoEtapa<N>`, e ficar em `Dados/<ano>/entradas/exportadoSiteHelga.xlsx`:
+Se o banco de uma etapa se perdeu ou veio sem resultados, use a planilha exportada do site de resultados do Helga ([spec](../specs/web-results-ingestion/spec.md), [ADR-006](../wiki/decisions/ADR-006-planilha-do-site-helga-como-fonte-complementar.md)). Ela deve ter, por etapa, uma aba `listaPartidaEtapa<N>` e uma `resultadoEtapa<N>`, e ficar em `Dados/<ano>/entradas/exportadoSiteHelga<competicao>.xlsx`:
 
 ```powershell
-python src/extracaoAccess/leitorHelgaWeb.py --ano 2025 --etapa-nova "2|2025-06-29|COFORT|Sabiaguaba - Fortaleza/CE|6071" --alias-clube "Nome do clube no site=SIGLA"
+python src/extracaoAccess/leitorHelgaWeb.py --ano 2025 --competicao CCO --etapa-nova "2|2025-06-29|COFORT|Sabiaguaba - Fortaleza/CE|6071" --alias-clube "Nome do clube no site=SIGLA"
 ```
 
 - `--etapa-nova` só é necessário para etapa que não existe no banco (`NUM|DATA|SIGLA_CLUBE|LOCAL|COMPETITION_ID`); `--alias-clube` só quando o site grafa o clube de outro modo que o banco (confirme pelo cadastro dos atletas).
-- O comando gera `Dados/<ano>/extraidos/etapasHelgaWeb<ano>.json`, congela o SHA-256 da planilha no manifesto e **recusa** qualquer inconsistência, listando os problemas. Categorias `Militar` ficam fora do CCO.
+- O comando gera `Dados/<ano>/extraidos/etapasHelgaWeb<competicao>.json`, congela o SHA-256 da planilha no manifesto e **recusa** qualquer inconsistência, listando os problemas. Categorias `Militar` ficam fora do CCO.
 - A apuração (passo 4) mescla sozinha o JSON do banco com o complemento: as etapas do complemento substituem as de mesmo número.
 
 ## 4. Executar o Motor de Cálculo e Gerar Relatórios (MD, XLSX e PDF)
@@ -58,7 +58,7 @@ O `--ano` é obrigatório e define o regulamento aplicado; o comando informa o r
 
 O comando gera e atualiza em `Dados/<ano>/resultados/`:
 - `resultadoParcialCCO.pdf` (seguindo o layout da FECORI, sem a logo (por ser não oficial) e com "NÃO OFICIAL" à direita do título, destaque em rosa para trocas de categoria e observação de pendências);
-- `apuracaoCampeonato<ano>.xlsx` (planilha auditável com abas `resultadoParcial`, `resultadoClubes`, `resultadoIndividual` e `memoriaClubesTop3`);
+- `apuracaoCampeonato<competicao>.xlsx` (planilha auditável com abas `resultadoParcial`, `resultadoClubes`, `resultadoIndividual` e `memoriaClubesTop3`);
 - `resultadoIndividualCCO.md`.
 
 > **Atenção:** Os relatórios finais `resultadoIndividualCCO.pdf`, `resultadoClubesCCO.pdf` e `resultadoClubesCCO.md` **não podem ser gerados** enquanto a revisão do `resultadoParcialCCO.pdf` pela FECORI não estiver concluída. Somente após a autorização final da FECORI, execute com a flag `--oficial`.
@@ -71,7 +71,7 @@ A cada ano importado ou reapurado, gere a apresentação com as estatísticas de
 python src/gerarApresentacao.py --ano 2026
 ```
 
-O comando usa os mesmos JSON da apuração (com a planilha do site, quando houver), os percursos, as parciais e o `voluntariosCCO.md`, compara com os dois anos anteriores que tiverem dados e grava `Dados/<ano>/apresentacao<ano>.pdf`. A apresentação não traz a classificação de clubes, só a participação.
+O comando usa os mesmos JSON da apuração (com a planilha do site, quando houver), os percursos, as parciais e o `voluntariosCCO.md`, compara com os dois anos anteriores que tiverem dados e grava `Dados/<ano>/apresentacao.pdf`. A apresentação não traz a classificação de clubes, só a participação.
 
 Confira os arquivos gerados em `Dados/<ano>/resultados/` e a apresentação, e execute `python .agents/scripts/verificar-projeto.py` antes de propor o commit.
 

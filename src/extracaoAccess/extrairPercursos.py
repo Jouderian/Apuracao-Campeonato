@@ -22,8 +22,11 @@ from src.extracaoAccess.escopoAnalise import ehCategoriaNaoCompetitiva  # noqa: 
 from src.extracaoAccess.extrairHelga import _caminhoPowerShell  # noqa: E402
 from src.extracaoAccess.inspecionarBanco import calcularSha256  # noqa: E402
 from src.extracaoAccess.validarEntrada import (  # noqa: E402
+    COMPETICOES_VALIDAS,
     EntradaInvalidaError,
     conferirHashNoManifesto,
+    nomeArquivoBanco,
+    nomeArquivoPercursos,
     validarDadosPercursos,
 )
 
@@ -188,14 +191,17 @@ def montarPercursos(bruto: dict[str, Any], fonte: str, sha256Fonte: str) -> dict
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Extrai os percursos do HelgaDat.mdb para JSON.")
+    parser = argparse.ArgumentParser(description="Extrai os percursos do banco Helga (.mdb/.accdb) para JSON.")
     parser.add_argument("--ano", type=int, default=2026, help="Ano da edição (preenche os caminhos padrão)")
+    parser.add_argument(
+        "--competicao", choices=list(COMPETICOES_VALIDAS), default="CCO", help="Competição do banco (CCO ou CCOS)",
+    )
     parser.add_argument("--mdb", default=None, help="Caminho do arquivo .mdb do Helga")
     parser.add_argument("--saida", default=None, help="Caminho do JSON de saída")
     args = parser.parse_args()
 
-    caminhoMdb = args.mdb or f"Dados/{args.ano}/entradas/HelgaDat.mdb"
-    caminhoSaida = args.saida or f"Dados/{args.ano}/extraidos/percursosHelga{args.ano}.json"
+    caminhoMdb = args.mdb or f"Dados/{args.ano}/entradas/{nomeArquivoBanco(args.competicao)}"
+    caminhoSaida = args.saida or f"Dados/{args.ano}/extraidos/{nomeArquivoPercursos(args.competicao)}"
 
     if not os.path.isfile(caminhoMdb):
         print(f"Arquivo não encontrado: {caminhoMdb}", file=sys.stderr)

@@ -27,7 +27,7 @@ Os números por etapa de `Controls` e das passagens, e a unidade de `Length`, ai
 
 ## Princípios
 1. **Fora da apuração:** nada desta spec altera pontuação, descarte, desempate ou clubes. O ritmo é informativo e nunca entra no motor de cálculo ([`scoring-engine`](../scoring-engine/spec.md)).
-2. **Arquivos separados:** os dados novos vão em arquivos próprios, sem mudar o esquema do JSON da apuração, usando o sufixo da competição (`CCO` ou `CCOS`, conforme [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)) nos nomes de arquivo (`percursosHelga<competicao><ano>.json` e `parciaisHelga<competicao><ano>.json`). O vínculo é por `competicao`, `competitionId` e `runnerPk` (ou `cbo`).
+2. **Arquivos separados:** os dados novos vão em arquivos próprios, sem mudar o esquema do JSON da apuração, usando o sufixo da competição (`CCO` ou `CCOS`, conforme [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)) nos nomes de arquivo (`percursosHelga<competicao>.json` e `parciaisHelga<competicao>.json`). O vínculo é por `competicao`, `competitionId` e `runnerPk` (ou `cbo`).
 3. **Só os JSON como fonte das consultas:** a Camada C nunca abre o `.mdb`. A extração é o único passo que lê o banco.
 4. **Dado esportivo vem dos dados:** distância, subida e tempos nunca são estimados. Dado ausente fica ausente e é listado, não preenchido.
 5. **LGPD:** nenhum campo pessoal novo. Nome e CBO já constam dos JSON; ano de nascimento continua proibido ([ADR-003](../../wiki/decisions/ADR-003-sem-ano-de-nascimento-e-desempate-por-idade.md)), logo não há recorte por idade, apenas por categoria.
@@ -36,7 +36,7 @@ Os números por etapa de `Controls` e das passagens, e a unidade de `Length`, ai
 ## Camada A: Percursos e Ritmo
 
 ### Saída
-`Dados/<ano>/extraidos/percursosHelga<competicao><ano>.json` (conforme [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md); em implantação), com `fonte`, `sha256Fonte` e:
+`Dados/<ano>/extraidos/percursosHelga<competicao>.json` (conforme [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)), com `fonte`, `sha256Fonte` e:
 - `percursos`: `percursoId`, `competitionId`, `numero`, `nome`, `distanciaM`, `subidaM` (ambos nulos quando o Helga traz zero, que ali significa campo não informado).
 - `categoriaPercurso`: `competitionId`, `categoriaId`, `percursoId`.
 - `participacoes`: `competitionId`, `runnerPk`, `percursoId` (de `Course.Parcours_FK`), `horaLargada`, `horaChegada`.
@@ -52,7 +52,7 @@ Os números por etapa de `Controls` e das passagens, e a unidade de `Length`, ai
 ## Camada B: Parciais por Posto
 
 ### Saída
-`Dados/<ano>/extraidos/parciaisHelga<competicao><ano>.json` (conforme [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md); em implantação), com `fonte`, `sha256Fonte` e:
+`Dados/<ano>/extraidos/parciaisHelga<competicao>.json` (conforme [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)), com `fonte`, `sha256Fonte` e:
 - `percursos`: `percursoId` e a lista ordenada de `postos` (`ordem`, `codigoPosto`, `distanciaM` do trecho que termina no posto, de `Controls.Distance`).
 - `participacoes`: de quem concluiu (`statusCodigo` 0) e teve as parciais aceitas: `competitionId`, `runnerPk`, `percursoId`, `tempoOficialSegundos`, `passagens` (`ordem`, `codigoPosto`, `tempoParcialSegundos`) e `postosConferem` (a sequência lida é igual à do percurso).
 - `ocorrencias`: `competitionId`, `runnerPk` e `motivo` de cada concluinte sem parciais aceitas ou com sequência divergente.

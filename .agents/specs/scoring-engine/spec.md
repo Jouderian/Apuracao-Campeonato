@@ -35,7 +35,7 @@ Para suportar a apuração do CCOS (2023, 2024 e 2027+), o motor e os relatório
 - **Sem descarte:** CCOS 2023 e 2024 (Art. 38) e o regulamento unificado de 2026/2027 (Art. 34 é *Exclusivo do CCO*) não preveem descarte (`etapasRealizadasParaDescarte = None`).
 - **Voluntários sem mínimo de metade em 2026/2027 (Art. 33, § 2º):** a média usa os outros percursos do mesmo evento sem exigir a trava de metade das etapas do § 1º (CCO); exige parâmetro explícito em `RegrasRegulamento` (ex.: `voluntarioExigeMinimoMetade`).
 - **Pontos normativos a decidir em ADR antes de apurar CCOS 2023/2024:** teto de 3 atletas por categoria/clube e filiação exigida no Art. 39 (2023/2024); conflito entre Art. 25, Parágrafo Único e Art. 38, Parágrafo Único no desempate individual de 2024; omissões sobre divisor/mínimo de voluntários em 2023/2024; e escopo do Art. 34, § 2º em 2026/2027.
-- **Parametrização dos relatórios:** títulos, cabeçalhos, planilhas e PDFs usam o nome completo da competição (`Campeonato Cearense de Orientação Sprint`), a unidade (`Percurso`) e o nome `apuracaoCampeonato<competicao><ano>.xlsx` definidos a partir de `RegrasRegulamento`.
+- **Parametrização dos relatórios:** títulos, cabeçalhos, planilhas e PDFs usam o nome completo da competição (`Campeonato Cearense de Orientação Sprint`), a unidade (`Percurso`) e o nome `apuracaoCampeonato<competicao>.xlsx` definidos a partir de `RegrasRegulamento`.
 
 ## Regras de Negócio
 As regras abaixo descrevem o comportamento comum e, onde diferem, indicam o ano. Os artigos citados sem ano são os de 2026; a tabela acima traz os de 2025.

@@ -6,7 +6,7 @@
 
 Lê os mesmos JSON da apuração (banco mais complementos, com validação e hash conferido), os percursos, as parciais
 e o voluntariosCCO.md do ano, mais os dois anos anteriores para o comparativo, e grava
-`Dados/<ano>/apresentacao<ano>.pdf`.
+`Dados/<ano>/apresentacao.pdf`.
 """
 import argparse
 import json
@@ -23,7 +23,16 @@ from src.analises.estatisticasEdicao import EstatisticasEdicao, calcularEstatist
 from src.apurarCampeonato import localizarLogoEdicao, localizarLogoFecori, obterEdicaoRomana
 from src.extracaoAccess.leitorVoluntarios import lerVoluntariosMarkdown
 from src.extracaoAccess.mesclarComplemento import carregarDadosDoAno
-from src.extracaoAccess.validarEntrada import conferirHashNoManifesto, validarDadosParciais, validarDadosPercursos
+from src.extracaoAccess.validarEntrada import (
+    conferirHashNoManifesto,
+    extrairCompeticaoDoArquivoExtraido,
+    nomeArquivoEtapas,
+    nomeArquivoParciais,
+    nomeArquivoPercursos,
+    nomeArquivoVoluntarios,
+    validarDadosParciais,
+    validarDadosPercursos,
+)
 from src.relatorios.geradorApresentacao import gerarApresentacaoAnual
 
 PASTA_DADOS = os.path.join(RAIZ, "Dados")
@@ -44,18 +53,20 @@ def _lerOpcional(caminho: str, validar: Callable[[Any], None], ano: int) -> dict
 
 def carregarEdicao(ano: int) -> tuple[EstatisticasEdicao, list[str]]:
     """Estatísticas de um ano e os arquivos usados; levanta ValueError/OSError se uma entrada for recusada."""
-    dadosHelga, usados = carregarDadosDoAno(ano, PASTA_DADOS)
+    dadosHelga, usados = carregarDadosDoAno(ano, PASTA_DADOS, COMPETICAO)
     pastaAno = os.path.join(PASTA_DADOS, str(ano))
-    caminhoVoluntarios = os.path.join(pastaAno, "entradas", f"voluntarios{COMPETICAO}.md")
+    caminhoVoluntarios = os.path.join(pastaAno, "entradas", nomeArquivoVoluntarios(COMPETICAO))
     voluntarios = None
     if os.path.isfile(caminhoVoluntarios):
         with open(caminhoVoluntarios, encoding="utf-8") as fh:
             voluntarios = lerVoluntariosMarkdown(fh.read())
         usados.append(os.path.basename(caminhoVoluntarios))
     extraidos = os.path.join(pastaAno, "extraidos")
-    percursos = _lerOpcional(os.path.join(extraidos, f"percursosHelga{ano}.json"), validarDadosPercursos, ano)
-    parciais = _lerOpcional(os.path.join(extraidos, f"parciaisHelga{ano}.json"), validarDadosParciais, ano)
-    usados += [f"{nome}Helga{ano}.json" for nome, d in (("percursos", percursos), ("parciais", parciais)) if d]
+    nomePerc = nomeArquivoPercursos(COMPETICAO)
+    nomeParc = nomeArquivoParciais(COMPETICAO)
+    percursos = _lerOpcional(os.path.join(extraidos, nomePerc), validarDadosPercursos, ano)
+    parciais = _lerOpcional(os.path.join(extraidos, nomeParc), validarDadosParciais, ano)
+    usados += [nome for nome, d in ((nomePerc, percursos), (nomeParc, parciais)) if d]
     return calcularEstatisticas(ano, dadosHelga, voluntarios, percursos, parciais), usados
 
 
@@ -64,14 +75,14 @@ def main() -> int:
     parser.add_argument("--ano", type=int, required=True, help="Ano da edição (ex.: 2026)")
     args = parser.parse_args()
 
-    if not os.path.isfile(os.path.join(PASTA_DADOS, str(args.ano), "extraidos", f"etapasHelga{args.ano}.json")):
+    if not os.path.isfile(os.path.join(PASTA_DADOS, str(args.ano), "extraidos", nomeArquivoEtapas(COMPETICAO))):
         print(f"Dados extraídos de {args.ano} não encontrados em Dados/{args.ano}/extraidos/.", file=sys.stderr)
         return 1
 
     edicoes: list[EstatisticasEdicao] = []
     notas: list[str] = []
     for ano in range(args.ano - ANOS_NO_COMPARATIVO + 1, args.ano + 1):
-        if not os.path.isfile(os.path.join(PASTA_DADOS, str(ano), "extraidos", f"etapasHelga{ano}.json")):
+        if not os.path.isfile(os.path.join(PASTA_DADOS, str(ano), "extraidos", nomeArquivoEtapas(COMPETICAO))):
             continue
         try:
             estatisticas, usados = carregarEdicao(ano)
@@ -82,12 +93,15 @@ def main() -> int:
             print(f"ATENÇÃO: {ano} fica fora do comparativo (entrada recusada: {erro}).", file=sys.stderr)
             continue
         edicoes.append(estatisticas)
-        if any(nome.startswith(f"etapasHelgaWeb{ano}") for nome in usados):
+        if any(
+            nome.startswith("etapasHelgaWeb") and extrairCompeticaoDoArquivoExtraido(nome) == COMPETICAO
+            for nome in usados
+        ):
             notas.append(f"Em {ano}, parte das etapas vem da planilha do site do Helga (fonte complementar, ADR-006).")
         print(f"  - {ano}: {', '.join(usados)}")
 
     edicao = obterEdicaoRomana(args.ano)
-    saida = os.path.join(PASTA_DADOS, str(args.ano), f"apresentacao{args.ano}.pdf")
+    saida = os.path.join(PASTA_DADOS, str(args.ano), "apresentacao.pdf")
     try:
         slides = gerarApresentacaoAnual(
             edicoes, edicao, saida,
