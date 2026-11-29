@@ -8,6 +8,8 @@ status: ativa
 ## O Quê
 Módulo [`leitorHelgaWeb.py`](../../../src/extracaoAccess/leitorHelgaWeb.py) que lê a planilha `Dados/<ano>/entradas/exportadoSiteHelga.xlsx`, exportada à mão do site de resultados do Helga (HelgaO WebRes), e gera o JSON complementar `Dados/<ano>/extraidos/etapasHelgaWeb<ano>.json`, no mesmo esquema do `etapasHelga<ano>.json`. O CLI de apuração mescla os dois: as etapas do complemento **substituem** as de mesmo número do banco.
 
+> **Nota ([ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md)):** a convenção planejada de sufixo por competição (`CCO`/`CCOS`) também se aplica à planilha complementar (`exportadoSiteHelga<competicao>.xlsx` → `etapasHelgaWeb<competicao><ano>.json`) na etapa de adaptação da extração (PR 2).
+
 ## Por Quê
 Em 2025 o banco da 2ª etapa se perdeu e o da 3ª trazia as inscrições sem nenhum resultado. O site de resultados do Helga publica, por etapa, a lista de partida (todos os inscritos) e o resultado (quem largou). Juntas, as duas listas determinam o resultado de cada inscrito (concluiu, NC, OT ou NP), que é o que o motor precisa.
 

@@ -4,7 +4,7 @@ description: Índice da base de conhecimento do projeto — decisões arquitetur
 
 # Base de Conhecimento
 
-Última atualização: 2026-11-13
+Última atualização: 2026-11-29
 
 Índice das páginas da wiki. As decisões formais ficam em `decisions/` como ADRs; specs, planos e workflows continuam sendo a fonte de verdade de cada iniciativa.
 
@@ -21,6 +21,7 @@ description: Índice da base de conhecimento do projeto — decisões arquitetur
 | [ADR-007](decisions/ADR-007-resultado-oficial-publicado-prevalece.md) | O resultado oficial publicado prevalece (substituída) | Substituída pela ADR-008 |
 | [ADR-008](decisions/ADR-008-regulamento-prevalece-sobre-o-publicado.md) | O regulamento prevalece sobre o publicado | A apuração segue estritamente o regulamento do ano, a pedido da FECORI; resultados publicados não vinculam; ícone do campeão é medalha; interpretações em ADR |
 | [ADR-009](decisions/ADR-009-base-sqlite-gerada-para-analise-de-desempenho.md) | Base SQLite gerada para a análise de desempenho | JSON continuam a fonte oficial; base SQLite derivada (ignorada pelo Git), consultada só para leitura por script, com dicionário de dados em Markdown; sem dependência nova |
+| [ADR-010](decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md) | Suporte ao CCOS e nomenclatura por competição | Sufixo `CCO`/`CCOS` em `Dados/<ano>/`, edição romana e terminologia em `RegrasRegulamento`, base SQLite multi-competição e apresentação anual única |
 
 ## Páginas Técnicas
 
