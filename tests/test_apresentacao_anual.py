@@ -26,6 +26,7 @@ from src.analises.estatisticasEdicao import (
 )
 from src.relatorios.geradorApresentacao import (
     MAX_LINHAS_CLUBES,
+    BlocoCompeticao,
     _gruposClubes,
     formatarDataCurta,
     formatarDecimal,
@@ -251,6 +252,26 @@ class TestPdfApresentacao(unittest.TestCase):
         slides, textos, _ = self._gerar([est])
         self.assertEqual(slides, 8)
         self.assertNotIn("Evolução".upper(), "\n".join(textos))
+
+    def test_apresentacao_unica_com_cco_e_ccos(self):
+        atual = estatisticasSinteticas(2024)
+        ccos = dataclasses.replace(atual, percursos=(), voluntarios=())
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "apresentacao.pdf")
+            slides = gerarApresentacaoAnual(
+                [atual], "XVIII", caminho,
+                blocosExtras=[BlocoCompeticao("CCOS", "XII", [ccos])],
+            )
+            with fitz.open(caminho) as doc:
+                textos = [pagina.get_text().replace("\xa0", " ") for pagina in doc]
+        self.assertEqual(slides, 16)   # capa + 8 CCO + 6 CCOS + encerramento
+        capa = " ".join(textos[0].split())
+        self.assertIn("XVIII Campeonato Cearense de Orientação", capa)
+        self.assertIn("XII Campeonato Cearense de Orientação Sprint", capa)
+        tudo = "\n".join(textos)
+        self.assertIn("XII CCOS EM NÚMEROS", tudo)
+        self.assertIn("CCOS: ATLETAS POR PERCURSO", tudo)
+        self.assertIn("das competições cearenses", textos[-1])
 
     def test_recusa_edicao_sem_atletas(self):
         dados = dadosSinteticos()[0]

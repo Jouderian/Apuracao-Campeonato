@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CAMINHO_PADRAO = os.path.join(RAIZ, "Dados", "analise", "analiseCCO.sqlite")
+CAMINHO_PADRAO = os.path.join(RAIZ, "Dados", "analise", "analise.sqlite")
 LIMITE_PADRAO = 200
 LIMITE_MAXIMO = 5000
 # Cada chamada do manipulador de progresso corresponde a 1.000 instruções da máquina virtual do SQLite.
