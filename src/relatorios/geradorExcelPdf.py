@@ -176,7 +176,7 @@ def gerarPlanilhaExcelApuracao(
     if not isinstance(wsParcial, Worksheet):
         raise RuntimeError("A planilha nova deveria abrir com uma aba de dados.")
     wsParcial.title = "resultadoParcial"
-    wsParcial["A1"] = f"Resultado parcial do {edicaoRomanos} Campeonato Cearense de Orientação NÃO OFICIAL"
+    wsParcial["A1"] = f"Resultado parcial do {edicaoRomanos} {regras.nomeCompeticao} NÃO OFICIAL"
     wsParcial["A1"].font = fonteTitulo
     wsParcial.append([])
 
@@ -257,7 +257,7 @@ def gerarPlanilhaExcelApuracao(
 
     cabecalhosClubes = [
         "Class.", "Clube", "Nome Completo", "Federação", "Atletas",
-        *[f"{n}ª Etapa" for n in numeros], "Total Pontos",
+        *[f"{n}{regras.ordinalUnidade} {regras.unidadeSingular}" for n in numeros], "Total Pontos",
     ]
     wsClubes.append([])
     wsClubes.append(cabecalhosClubes)
@@ -304,10 +304,11 @@ def gerarPlanilhaExcelApuracao(
     colDescartada = colProximaIndiv if regras.temDescarte else None
     colTotalIndiv = colProximaIndiv + (1 if regras.temDescarte else 0)
     colElegivel = colTotalIndiv + 1
+    prefixoUnidade = "P" if regras.competicao == "CCOS" else "E"
     cabecalhosIndiv = [
         "Categoria", "Col.", "CBO", "Atleta", "Clube",
-        *[rotulo for n in numeros for rotulo in (f"E{n} Pts", f"E{n} Sit.")],
-        *(["Etapa Descartada"] if regras.temDescarte else []),
+        *[rotulo for n in numeros for rotulo in (f"{prefixoUnidade}{n} Pts", f"{prefixoUnidade}{n} Sit.")],
+        *([f"{regras.unidadeSingular} Descartada"] if regras.temDescarte else []),
         "Total Pontos", f"Elegível Premiação ({regras.artigos.premiacao})",
     ]
     wsIndiv.append(cabecalhosIndiv)
@@ -366,7 +367,7 @@ def gerarPlanilhaExcelApuracao(
     wsMem["A1"] = f"Memória de Cálculo dos Clubes (Top 3 por Categoria e Etapa) — {edicao} ({ano})"
     wsMem["A1"].font = fonteTitulo
     wsMem.append([])
-    cabecalhosMem = ["Etapa", "Clube", "Categoria", "Ordem no Clube", "CBO", "Atleta", "Pontos Somados"]
+    cabecalhosMem = [regras.unidadeSingular, "Clube", "Categoria", "Ordem no Clube", "CBO", "Atleta", "Pontos Somados"]
     wsMem.append(cabecalhosMem)
     for colIdx in range(1, len(cabecalhosMem) + 1):
         cel = wsMem.cell(row=3, column=colIdx)
@@ -554,25 +555,33 @@ def _montarTextoObservacao(
     pendentesVol = [et for et in numeros if et not in etapasComVol]
     pendentesArb = [et for et in numeros if et not in etapasComArb]
 
+    unidadeSingMin = regras.unidadeSingular.lower()
+    unidadePlurMin = regras.unidadePlural.lower()
+    ordUnid = regras.ordinalUnidade
+
     trechosVol: list[tuple[str, str]]
     if not etapasComVol and not etapasComArb:
         trechosVol = [
             ("Este resultado não é oficial e não inclui os ", "r"),
             ("voluntários", "i"),
-            (" que participaram das etapas nem os ", "r"),
+            (f" que participaram dos {unidadePlurMin} nem os " if ordUnid == "º" else f" que participaram das {unidadePlurMin} nem os ", "r"),
             ("árbitros", "i"),
             (" convocados pela ", "r"),
             ("FECORI", "b"),
             (".", "r"),
         ]
     elif pendentesVol:
-        etStr = ", ".join(f"{e}ª" for e in pendentesVol)
+        etStr = ", ".join(f"{e}{ordUnid}" for e in pendentesVol)
         inicio = [
             ("Este resultado não é oficial e ainda não inclui os ", "r"),
             ("voluntários", "i"),
         ]
         if not pendentesArb:
-            trecho = f" da {etStr} etapa (os " if len(pendentesVol) == 1 else f" das etapas ({etStr}) (os "
+            trecho = (
+                f" do {etStr} {unidadeSingMin} (os " if ordUnid == "º" and len(pendentesVol) == 1
+                else (f" dos {unidadePlurMin} ({etStr}) (os " if ordUnid == "º"
+                      else (f" da {etStr} etapa (os " if len(pendentesVol) == 1 else f" das etapas ({etStr}) (os "))
+            )
             trechosVol = inicio + [
                 (trecho, "r"),
                 ("árbitros", "i"),
@@ -581,7 +590,11 @@ def _montarTextoObservacao(
                 (" já estão incluídos).", "r"),
             ]
         else:
-            trecho = f" da {etStr} etapa nem eventuais " if len(pendentesVol) == 1 else f" das etapas ({etStr}) nem eventuais "
+            trecho = (
+                f" do {etStr} {unidadeSingMin} nem eventuais " if ordUnid == "º" and len(pendentesVol) == 1
+                else (f" dos {unidadePlurMin} ({etStr}) nem eventuais " if ordUnid == "º"
+                      else (f" da {etStr} etapa nem eventuais " if len(pendentesVol) == 1 else f" das etapas ({etStr}) nem eventuais "))
+            )
             trechosVol = inicio + [
                 (trecho, "r"),
                 ("árbitros", "i"),
@@ -593,7 +606,7 @@ def _montarTextoObservacao(
         trechosVol = [
             ("Este resultado não é oficial e contempla os ", "r"),
             ("voluntários", "i"),
-            (" informados pelas etapas e os ", "r"),
+            (f" informados pelos {unidadePlurMin} e os " if ordUnid == "º" else f" informados pelas {unidadePlurMin} e os ", "r"),
             ("árbitros", "i"),
             (" convocados pela ", "r"),
             ("FECORI", "b"),
@@ -669,7 +682,11 @@ def _montarTextoObservacao(
 
 
 def _desenharTituloParcial(
-    page: Any, edicaoRomanos: str, logoBytes: bytes | None, fBold: tuple[str, str | None, Any]
+    page: Any,
+    edicaoRomanos: str,
+    nomeCompeticao: str,
+    logoBytes: bytes | None,
+    fBold: tuple[str, str | None, Any],
 ) -> None:
     """Título com logo opcional à esquerda e o texto 'NÃO OFICIAL' alinhado à direita da folha."""
     import pymupdf as fitz
@@ -680,7 +697,7 @@ def _desenharTituloParcial(
     else:
         xTitulo, tamFonte = X_ESQ, 13.2
 
-    texto = f"Resultado parcial do {edicaoRomanos} Campeonato Cearense de Orientação"
+    texto = f"Resultado parcial do {edicaoRomanos} {nomeCompeticao}"
     _inserirTextoAlinhado(page, xTitulo, X_DIR, Y_BASELINE_TITULO, texto, fBold, tamFonte, "left", COR_PRETO)
     _inserirTextoAlinhado(page, xTitulo, X_DIR, Y_BASELINE_TITULO, "NÃO OFICIAL", fBold, tamFonte, "right", COR_VERMELHO)
 
@@ -845,7 +862,7 @@ def gerarPdfResultadoParcialAtletas(
 
     for idxPag, fatia in enumerate(paginasLinhas, start=1):
         page = doc.new_page(width=LARGURA_PAGINA, height=ALTURA_PAGINA)
-        _desenharTituloParcial(page, edicaoRomanos, logoBytes, fBold)
+        _desenharTituloParcial(page, edicaoRomanos, resultadoApuracao["regras"].nomeCompeticao, logoBytes, fBold)
         _desenharCabecalhoTabelaParcial(page, fBold, colunasEtapas)
 
         yLinha = TOPO_CABECALHO + ALTURA_CABECALHO

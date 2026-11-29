@@ -56,15 +56,23 @@ def gerarRelatorioClubesMarkdown(
     regras = resultadoApuracao["regras"]
     numeros = numerosEtapasRealizadas(resultadoApuracao)
 
+    unidadeSing = regras.unidadeSingular
+    ordUnid = regras.ordinalUnidade
+    regraClubes = (
+        f"soma dos pontos dos {regras.limiteAtletasPorCategoriaClube} atletas filiados à CBO melhores classificados "
+        f"em cada categoria, por {unidadeSing.lower()}"
+        if regras.limiteAtletasPorCategoriaClube is not None
+        else f"somatório dos pontos dos atletas filiados em cada categoria, por {unidadeSing.lower()}"
+    )
+
     linhas: list[str] = [
         f"# Resultado de Clubes — {edicao} ({ano})",
         "",
-        f"Apuração calculada conforme o **{regras.artigos.clubes}** do {regras.nomeRegulamento} "
-        "(soma dos pontos dos 3 atletas filiados à CBO melhores classificados em cada categoria, por etapa).",
+        f"Apuração calculada conforme o **{regras.artigos.clubes}** do {regras.nomeRegulamento} ({regraClubes}).",
         "",
         "## Classificação Geral de Clubes",
         "",
-        "| Class. | Clube | Federação | Atletas | " + " | ".join(f"{n}ª Etapa" for n in numeros) + " | Total Pontos |",
+        "| Class. | Clube | Federação | Atletas | " + " | ".join(f"{n}{ordUnid} {unidadeSing}" for n in numeros) + " | Total Pontos |",
         "| :---: | :--- | :---: | :---: | " + " ".join("---: |" for _ in numeros) + " ---: |",
     ]
 
@@ -84,14 +92,14 @@ def gerarRelatorioClubesMarkdown(
 
     linhas.extend([
         "",
-        "## Resumo das Etapas Apuradas",
+        f"## Resumo das {regras.unidadePlural} Apuradas" if ordUnid == "ª" else f"## Resumo dos {regras.unidadePlural} Apurados",
         "",
-        "| Etapa | Data | Local | Clube Organizador |",
+        f"| {unidadeSing} | Data | Local | Clube Organizador |",
         "| :---: | :---: | :--- | :--- |",
     ])
     for e in etapas:
         linhas.append(
-            f"| {e['numeroEtapa']}ª | {e['data']} | {e['local']} | {e['clubeOrganizadorSigla']} |"
+            f"| {e['numeroEtapa']}{ordUnid} | {e['data']} | {e['local']} | {e['clubeOrganizadorSigla']} |"
         )
 
     return "\n".join(linhas) + "\n"
@@ -110,18 +118,25 @@ def gerarRelatorioIndividualMarkdown(
     nEt = len(numeros)
     minimo = resultadoApuracao["minimoMetadeEtapas"]
 
+    unidadeSing = regras.unidadeSingular
+    unidadeSingMin = unidadeSing.lower()
+    unidadePlurMin = regras.unidadePlural.lower()
+    ordUnid = regras.ordinalUnidade
+
     if resultadoApuracao["descarteAplicado"]:
         linhaDescarte = (
-            f"- **Descarte obrigatório ({art.descarte}):** 1 etapa de menor pontuação descartada, indicada com "
-            f"valores tachados (ex.: `~~35,00 (3º)~~`) (campeonato com {nEt} etapas)."
+            f"- **Descarte obrigatório ({art.descarte}):** 1 {unidadeSingMin} de menor pontuação descartada, indicada com "
+            f"valores tachados (ex.: `~~35,00 (3º)~~`) (campeonato com {nEt} {unidadePlurMin})."
         )
     elif regras.temDescarte:
         linhaDescarte = (
-            f"- **Sem descarte ({art.descarte}):** campeonato com {nEt} etapas realizadas "
+            f"- **Sem descarte ({art.descarte}):** campeonato com {nEt} {unidadePlurMin} realizadas "
             f"(o descarte exige mais de {regras.etapasRealizadasParaDescarte}); vale o somatório de todas."
         )
     else:
         linhaDescarte = (
+            f"- **Sem descarte ({art.classificacaoGeral}):** o regulamento de {regras.ano} classifica pelo "
+            f"somatório dos pontos de todos os {unidadePlurMin}." if ordUnid == "º" else
             f"- **Sem descarte ({art.classificacaoGeral}):** o regulamento de {regras.ano} classifica pelo "
             "somatório dos pontos de todas as etapas."
         )
@@ -133,8 +148,10 @@ def gerarRelatorioIndividualMarkdown(
         f"(pontuação: **{art.pontuacao}**; troca de categoria: **{art.trocaCategoria}**; "
         f"classificação geral: **{art.classificacaoGeral}**):",
         linhaDescarte,
-        f"- **Voluntários e Árbitros ({art.voluntariosMinimo}):** atribuição de pontuação média na etapa de atuação, "
+        f"- **Voluntários e Árbitros ({art.voluntariosMinimo}):** atribuição de pontuação média na {unidadeSingMin} de atuação, "
         "indicada com valores em itálico (ex.: `*20,00*`).",
+        f"- **Elegibilidade à premiação final ({art.premiacao}):** filiado à CBO e com participação em no mínimo "
+        f"metade dos {unidadePlurMin} realizados (mínimo de {minimo} {unidadePlurMin})." if ordUnid == "º" else
         f"- **Elegibilidade à premiação final ({art.premiacao}):** filiado à CBO e com participação em no mínimo "
         f"metade das etapas realizadas (mínimo de {minimo} etapas).",
     ]
@@ -148,7 +165,7 @@ def gerarRelatorioIndividualMarkdown(
         )
     linhas.append("")
 
-    cabecalhoEtapas = " | ".join(f"{n}ª Etapa" for n in numeros)
+    cabecalhoEtapas = " | ".join(f"{n}{ordUnid} {unidadeSing}" for n in numeros)
     alinhamentoEtapas = " ".join(":---: |" for _ in numeros)
     for categoria in sorted(fichasPorCat.keys()):
         if ehCategoriaSemPontuacao(categoria):

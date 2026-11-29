@@ -89,8 +89,9 @@ def gerarPdfResultadoClubes(
         page.insert_image(fitz.Rect(685.4, 105.1, 810.7, 133.2), filename=caminhoLogoFecori, keep_proportion=True)
     else:
         _inserirTextoAlinhado(page, 650.0, 810.7, 130.0, "FECORI", negrito, 24.0, "right", (0.15, 0.15, 0.15))
+    regras = resultadoApuracao["regras"]
     _inserirTextoAlinhado(page, 0.0, LARGURA, 113.8, f"Resultado de Clubes do {edicaoRomanos}", titulo, 20.9, "center", PRETO)
-    _inserirTextoAlinhado(page, 0.0, LARGURA, 139.8, "Campeonato Cearense de Orientação", titulo, 20.9, "center", PRETO)
+    _inserirTextoAlinhado(page, 0.0, LARGURA, 139.8, regras.nomeCompeticao, titulo, 20.9, "center", PRETO)
 
     # Cabeçalho
     page.draw_rect(fitz.Rect(X_TABELA_ESQ, Y_CABECALHO, X_TABELA_DIR, Y_CABECALHO + ALT_CABECALHO), color=None, fill=AZUL)

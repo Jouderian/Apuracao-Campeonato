@@ -17,7 +17,7 @@ from src.extracaoAccess.validarEntrada import (
     nomeArquivoVoluntarios,
 )
 from src.motorCalculo.pontuacao import apurarCampeonatoCCO, diagnosticarEtapas
-from src.motorCalculo.regulamentos import RegulamentoNaoMapeadoError, obterRegras
+from src.motorCalculo.regulamentos import REGRAS_POR_EDICAO, RegulamentoNaoMapeadoError, obterRegras
 from src.relatorios.geradorExcelPdf import (
     gerarPdfResultadoParcialAtletas,
     gerarPlanilhaExcelApuracao,
@@ -81,8 +81,11 @@ def converterParaRomano(numero: int) -> str:
     return "".join(partes)
 
 
-def obterEdicaoRomana(ano: int) -> str:
-    """Retorna o numeral romano da edição do CCO a partir do ano (2025 = XIX, 2026 = XX, etc.)."""
+def obterEdicaoRomana(ano: int, competicao: str = "CCO") -> str:
+    """Retorna o numeral romano da edição a partir das regras mapeadas, ou fallback linear para CCO."""
+    regras = REGRAS_POR_EDICAO.get((ano, competicao.upper()))
+    if regras is not None:
+        return regras.edicaoRomana
     return converterParaRomano(ano - ANO_EDICAO_ZERO)
 
 
@@ -142,7 +145,7 @@ def main() -> int:
 
     resultado = apurarCampeonatoCCO(dadosHelga, dadosVoluntarios, regras)
 
-    edicaoRomanos = obterEdicaoRomana(args.ano)
+    edicaoRomanos = regras.edicaoRomana
     edicao = f"{edicaoRomanos} {args.competicao}"
     pastaResultados = os.path.join(pastaAno, 'resultados')
     os.makedirs(pastaResultados, exist_ok=True)

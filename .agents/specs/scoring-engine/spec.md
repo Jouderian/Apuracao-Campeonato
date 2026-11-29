@@ -30,11 +30,22 @@ Este repositório complementa o [Regulamentos-de-Orientacao](https://github.com/
 | Premiação final | Art. 42, § 2º | Art. 42, § 1º | Art. 39, § 1º |
 | Premiação dos atletas | Art. 42: troféu para o 1º, medalhas para 2º e 3º | Art. 42: medalhas (troféu só para clubes, Art. 41) | Art. 38: medalhas (troféu só para clubes, Art. 39) |
 
-### Requisitos do CCOS (planejados — ADR-010)
-Para suportar a apuração do CCOS (2023, 2024 e 2027+), o motor e os relatórios seguem [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md):
-- **Sem descarte:** CCOS 2023 e 2024 (Art. 38) e o regulamento unificado de 2026/2027 (Art. 34 é *Exclusivo do CCO*) não preveem descarte (`etapasRealizadasParaDescarte = None`).
-- **Voluntários sem mínimo de metade em 2026/2027 (Art. 33, § 2º):** a média usa os outros percursos do mesmo evento sem exigir a trava de metade das etapas do § 1º (CCO); exige parâmetro explícito em `RegrasRegulamento` (ex.: `voluntarioExigeMinimoMetade`).
-- **Pontos normativos a decidir em ADR antes de apurar CCOS 2023/2024:** teto de 3 atletas por categoria/clube e filiação exigida no Art. 39 (2023/2024); conflito entre Art. 25, Parágrafo Único e Art. 38, Parágrafo Único no desempate individual de 2024; omissões sobre divisor/mínimo de voluntários em 2023/2024; e escopo do Art. 34, § 2º em 2026/2027.
+### Diferenças entre os regulamentos mapeados (CCOS)
+| Tema | 2023 (XI CCOS) | 2024 (XII CCOS) | 2027 (XIII CCOS, em elaboração) |
+| :--- | :--- | :--- | :--- |
+| Pontuação por percurso | Art. 37 (40..11; 10 a partir do 27º; 1 ponto para anulado/NC) | Art. 37 (idem) | Art. 31 (idem) |
+| Troca de categoria | Sem regra específica (mantém melhor resultado) | Sem regra específica (mantém melhor resultado) | Art. 32 |
+| Voluntários e árbitros | Art. 21 e Art. 37, §§ 3º–5º: média sem mínimo de metade; divisor `todasAsOutras` ([ADR-011](../../wiki/decisions/ADR-011-regras-do-ccos-no-motor-de-calculo.md)) | Art. 21 e Art. 37, §§ 3º–5º (idem) | Art. 33, § 2º: média dos outros percursos do evento (`inscritas`), sem mínimo de metade |
+| Descarte | **Não há** (Art. 38: "sem descartes") | **Não há** (Art. 38: "sem descartes") | **Não há** (Art. 34 exclusivo do CCO) |
+| Clubes | Art. 39: soma de **todos** os atletas filiados à FECORI (Art. 6º e 40), sem limite por categoria | Art. 39 (idem) | Art. 35: 3 melhores atletas filiados à CBO por categoria e percurso |
+| Desempate individual | Art. 38, Parágrafo Único: mais 1ºs lugares, 2ºs... | Art. 38, Parágrafo Único: mais 1ºs lugares, último confronto direto, maior idade ([ADR-011](../../wiki/decisions/ADR-011-regras-do-ccos-no-motor-de-calculo.md)) | Art. 34, § 2º: último percurso, anteriores, maior idade ([ADR-011](../../wiki/decisions/ADR-011-regras-do-ccos-no-motor-de-calculo.md)) |
+| Premiação final | Art. 41, § 1º (metade dos percursos) | Art. 41, § 1º (idem) | Art. 39, § 1º (metade dos percursos) |
+
+### Requisitos do CCOS (implementados — ADR-010 e ADR-011)
+Para suportar a apuração do CCOS (2023, 2024 e 2027), o motor e os relatórios seguem [ADR-010](../../wiki/decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md) e [ADR-011](../../wiki/decisions/ADR-011-regras-do-ccos-no-motor-de-calculo.md):
+- **Sem descarte:** `etapasRealizadasParaDescarte = None`.
+- **Voluntários sem mínimo de metade:** `voluntarioExigeMinimoMetade = False` no CCOS.
+- **Clubes sem teto em 2023/2024:** `limiteAtletasPorCategoriaClube = None` em 2023/2024 e `3` em 2027.
 - **Parametrização dos relatórios:** títulos, cabeçalhos, planilhas e PDFs usam o nome completo da competição (`Campeonato Cearense de Orientação Sprint`), a unidade (`Percurso`) e o nome `apuracaoCampeonato<competicao>.xlsx` definidos a partir de `RegrasRegulamento`.
 
 ## Regras de Negócio
@@ -83,5 +94,5 @@ As regras abaixo descrevem o comportamento comum e, onde diferem, indicam o ano.
 - [x] **Regulamento prevalece (ADR-008):** a apuração de 2025 e a de 2026 seguem o texto do regulamento do ano; os ajustes oficiais continuam no motor (aplicados, validados e sinalizados) para uma decisão formal futura da FECORI, e nenhum dado os usa hoje.
 - [x] **Regulamento por ano:** o comando recusa ano/competição sem regras registradas; o conjunto de regras de 2025 e o de 2026 têm testes próprios (descarte, média de voluntário, mínimo de etapas, desempate); os relatórios citam os artigos do ano apurado e mostram só as etapas realizadas.
 - [x] O `verificar-projeto.py` recusa `Dados/<ano>/extraidos/` de ano sem regras registradas em `regulamentos.py`.
-- [ ] `RegrasRegulamento` com `edicaoRomana`, nome completo da competição, unidade (`Etapa`/`Percurso`) e parâmetro `voluntarioExigeMinimoMetade` (ADR-010).
-- [ ] Regras do CCOS registradas em `regulamentos.py` (com ADR para eventuais pontos ambíguos de 2023/2024 e 2026/2027), relatórios parametrizados por competição e testes unitários/de integração do CCOS.
+- [x] `RegrasRegulamento` com `edicaoRomana`, nome completo da competição, unidade (`Etapa`/`Percurso`), `voluntarioExigeMinimoMetade` e `limiteAtletasPorCategoriaClube` (ADR-010 e ADR-011).
+- [x] Regras do CCOS (2023, 2024 e 2027) registradas em `regulamentos.py`, relatórios parametrizados por competição e testes unitários/de integração do CCOS.

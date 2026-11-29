@@ -257,7 +257,7 @@ def calcularMediaVoluntarioCCO(
       regulamento do ano o prevê (2026, campeonato com > 3 etapas); em 2025 não há descarte.
     """
     minimoExigido = calcularMinimoMetadeEtapas(etapasRealizadasNoCampeonato, regras)
-    if participouEtapasTotais < minimoExigido or not resultadosInscritosExcetoVoluntario:
+    if (regras.voluntarioExigeMinimoMetade and participouEtapasTotais < minimoExigido) or not resultadosInscritosExcetoVoluntario:
         return Decimal('0.00')
 
     notas = [
@@ -278,11 +278,12 @@ def calcularMediaVoluntarioCCO(
 def calcularPontuacaoClubeNaEtapa(
     pontosAtletasPorCategoria: dict[str, Sequence[tuple[Decimal, bool]]],
     clubeFiliadoCBO: bool = True,
+    limitePorCategoria: int | None = 3,
 ) -> Decimal:
-    """Calcula a pontuação de um clube em uma etapa/percurso (Regulamento 2026, Art. 35).
+    """Calcula a pontuação de um clube em uma etapa/percurso (Regulamento 2026, Art. 35; CCOS 2024, Art. 39).
 
-    Soma os pontos dos seus 3 atletas filiados à CBO melhores classificados em cada categoria.
-    Clubes não filiados à CBO não participam do resultado de clubes.
+    Quando `limitePorCategoria` é inteiro (ex.: 3), soma os melhores N atletas filiados por categoria.
+    Quando `None`, soma todos os atletas filiados da categoria.
     """
     if not clubeFiliadoCBO:
         return Decimal('0.00')
@@ -293,7 +294,8 @@ def calcularPontuacaoClubeNaEtapa(
             (pontos for pontos, atletaEhFiliado in listaAtletas if atletaEhFiliado and pontos > 0),
             reverse=True,
         )
-        totalClube += sum(filiados[:3], Decimal('0.00'))
+        selecionados = filiados[:limitePorCategoria] if limitePorCategoria is not None else filiados
+        totalClube += sum(selecionados, Decimal('0.00'))
 
     return arredondarPontuacao(totalClube)
 
@@ -893,14 +895,15 @@ def apurarCampeonatoCCO(
                         (des.pontosFinais, f.cbo, f.nome)
                     )
             somaEtapa = Decimal('0.00')
+            limite = regras.limiteAtletasPorCategoriaClube
             for cat, candidatos in sorted(porCatNoClube.items()):
                 candidatos.sort(key=lambda item: item[0], reverse=True)
-                top3 = candidatos[:3]
-                somaCat = sum((item[0] for item in top3), Decimal('0.00'))
+                selecionados = candidatos[:limite] if limite is not None else candidatos
+                somaCat = sum((item[0] for item in selecionados), Decimal('0.00'))
                 somaEtapa += somaCat
                 clubeAcum["detalheTop3PorEtapa"][et][cat] = [
                     {"cbo": cbo, "nome": nome, "pontos": str(pts)}
-                    for pts, cbo, nome in top3
+                    for pts, cbo, nome in selecionados
                 ]
             clubeAcum["pontosPorEtapa"][et] = arredondarPontuacao(somaEtapa)
 
