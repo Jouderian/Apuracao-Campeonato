@@ -36,8 +36,15 @@ def formatarPontoTabelaParcial(valor: Decimal) -> str:
     return texto.replace(".", ",")
 
 
-def carregarBytesLogoSemFundo(caminhoLogo: str | None) -> bytes | None:
-    """Carrega a logo do campeonato e torna transparente o fundo claro (#F7F7F7/#FFFFFF)."""
+def carregarBytesLogoSemFundo(
+    caminhoLogo: str | None, corFundo: tuple[int, int, int] | None = None
+) -> bytes | None:
+    """Carrega a logo do campeonato e torna transparente o fundo claro (#F7F7F7/#FFFFFF).
+
+    Com ``corFundo`` (RGB 0-255), a logo é aplicada sobre essa cor e sai sem canal alfa. Serve a
+    quem a coloca sobre um fundo liso: o PDF fica sem máscara de transparência, que alguns
+    visualizadores (como o do GitHub) não desenham.
+    """
     if not caminhoLogo or not os.path.isfile(caminhoLogo):
         return None
     from PIL import Image, ImageChops
@@ -51,6 +58,10 @@ def carregarBytesLogoSemFundo(caminhoLogo: str | None) -> bytes | None:
         bbox = rgba.getbbox()
         if bbox:
             rgba = rgba.crop(bbox)
+        if corFundo is not None:
+            chapada = Image.new("RGB", rgba.size, corFundo)
+            chapada.paste(rgba, mask=rgba.getchannel("A"))
+            rgba = chapada
         buf = io.BytesIO()
         rgba.save(buf, format="PNG")
         return buf.getvalue()
