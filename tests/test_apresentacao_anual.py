@@ -157,10 +157,12 @@ class TestEstatisticas(unittest.TestCase):
         self.assertEqual(self.est.atletasTodasEtapas, 2)
 
     def test_media_por_etapa_com_metade_para_cima(self):
-        self.assertEqual(self.est.mediaPorEtapa, Decimal("3.5"))
+        self.assertEqual(self.est.mediaPorEtapa, Decimal("4"))
         quatroEtapas = self.est.etapas * 2
         self.assertEqual(dataclasses.replace(self.est, etapas=quatroEtapas, participacoes=5).mediaPorEtapa,
-                         Decimal("1.3"))
+                         Decimal("1"))
+        self.assertEqual(dataclasses.replace(self.est, etapas=quatroEtapas, participacoes=6).mediaPorEtapa,
+                         Decimal("2"))
 
     def test_percursos_e_postos_por_etapa(self):
         primeira, segunda = self.est.percursos
@@ -186,7 +188,7 @@ class TestComparativo(unittest.TestCase):
         anterior = dataclasses.replace(atual, ano=2025, participacoes=10)
         indicadores = {i.nome: i.valores for i in compararEdicoes([anterior, atual])}
         self.assertEqual(indicadores["Participações efetivas"], (Decimal(10), Decimal(7)))
-        self.assertEqual(indicadores["Média de atletas por etapa"], (Decimal("5.0"), Decimal("3.5")))
+        self.assertEqual(indicadores["Média de atletas por etapa"], (Decimal("5"), Decimal("4")))
         self.assertEqual(indicadores["Atletas que competiram"], (Decimal(5), Decimal(5)))
 
     def test_variacao_percentual(self):

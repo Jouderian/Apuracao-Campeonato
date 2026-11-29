@@ -93,10 +93,10 @@ class EstatisticasEdicao:
 
     @property
     def mediaPorEtapa(self) -> Decimal:
-        """Participações efetivas ÷ etapas, com uma casa decimal e a metade para cima."""
+        """Participações efetivas ÷ etapas, arredondada para o inteiro, com a metade para cima."""
         if not self.etapas:
             return Decimal(0)
-        return (Decimal(self.participacoes) / Decimal(len(self.etapas))).quantize(Decimal("0.1"), ROUND_HALF_UP)
+        return (Decimal(self.participacoes) / Decimal(len(self.etapas))).quantize(Decimal("1"), ROUND_HALF_UP)
 
     @property
     def clubesComAtletas(self) -> int:

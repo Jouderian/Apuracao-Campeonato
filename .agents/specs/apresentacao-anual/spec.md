@@ -30,7 +30,7 @@ A apresentação passou a ser feita a cada apuração (pedido do apurador em 202
 | Atleta | CBO distinto com ao menos uma participação efetiva, depois das unificações de CBO do `voluntariosCCO.md`. |
 | Clube e sexo do atleta | Os do registro da última etapa em que competiu. Siglas `INDIV`, `Individual` e semelhantes contam como "Sem clube". |
 | Nível | Letra final da categoria: E = Elite, A = Alfa, B = Bravo, N = Novato (nomes indicados pelo apurador em 2026-11-28). Acompanhadas (`HN1` a `HN3`, `DN1` a `DN3`) e Aberto ficam em grupos próprios. Vale a última categoria em que o atleta competiu. |
-| Média por etapa | Participações efetivas ÷ número de etapas, com uma casa decimal e a metade para cima. |
+| Média por etapa | Participações efetivas ÷ número de etapas, arredondada para o inteiro (zero casas decimais), com a metade para cima (ajuste pedido pelo apurador em 2026-11-28). |
 | Percursos | Os vinculados a categorias competitivas em `percursosHelga<ano>.json`; distância do Helga (`distanciaM`). Postos: códigos distintos dos percursos da etapa em `parciaisHelga<ano>.json`, sem a chegada (999). |
 
 ## Slides
