@@ -9,7 +9,13 @@ import json
 import os
 from typing import Any
 
-from src.extracaoAccess.validarEntrada import conferirHashNoManifesto, validarDadosHelga
+from src.extracaoAccess.validarEntrada import (
+    conferirHashNoManifesto,
+    extrairCompeticaoDoArquivoExtraido,
+    nomeArquivoEtapas,
+    normalizarCompeticao,
+    validarDadosHelga,
+)
 
 
 def mesclarComplemento(base: dict[str, Any], complemento: dict[str, Any]) -> dict[str, Any]:
@@ -32,14 +38,19 @@ def mesclarComplemento(base: dict[str, Any], complemento: dict[str, Any]) -> dic
     }
 
 
-def carregarDadosDoAno(ano: int, pastaDados: str) -> tuple[dict[str, Any], list[str]]:
-    """Lê, valida e mescla os extraídos do ano; devolve os dados e os nomes dos arquivos usados.
+def carregarDadosDoAno(ano: int, pastaDados: str, competicao: str = "CCO") -> tuple[dict[str, Any], list[str]]:
+    """Lê, valida e mescla os extraídos do ano e da competição; devolve os dados e os arquivos usados.
 
     Levanta `ValueError`/`OSError` (inclusive `EntradaInvalidaError`) se algum arquivo for recusado.
     """
+    comp = normalizarCompeticao(competicao)
     pastaExtraidos = os.path.join(pastaDados, str(ano), "extraidos")
-    caminhoBase = os.path.join(pastaExtraidos, f"etapasHelga{ano}.json")
-    complementos = sorted(glob.glob(os.path.join(pastaExtraidos, f"etapasHelgaWeb{ano}*.json")))
+    caminhoBase = os.path.join(pastaExtraidos, nomeArquivoEtapas(comp))
+    complementos = [
+        caminho
+        for caminho in sorted(glob.glob(os.path.join(pastaExtraidos, f"etapasHelgaWeb{comp}*.json")))
+        if extrairCompeticaoDoArquivoExtraido(os.path.basename(caminho)) == comp
+    ]
     usados: list[str] = []
     dados: dict[str, Any] = {}
     for caminho in [caminhoBase, *complementos]:

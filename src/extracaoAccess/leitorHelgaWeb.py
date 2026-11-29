@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Leitura da planilha exportada do site de resultados do Helga (HelgaO WebRes).
 
-Gera o JSON complementar `etapasHelgaWeb<ano>.json`, no mesmo esquema do JSON extraído do banco, a partir
+Gera o JSON complementar `etapasHelgaWeb<competicao>.json`, no mesmo esquema do JSON extraído do banco, a partir
 da lista de partida (todos os inscritos) e do resultado de cada etapa. Ver a spec web-results-ingestion
 e o ADR-006. Nada é corrigido por estimativa: qualquer inconsistência recusa a extração.
 """
@@ -22,13 +22,17 @@ if RAIZ not in sys.path:
 
 from src.extracaoAccess.inspecionarBanco import calcularSha256  # noqa: E402
 from src.extracaoAccess.validarEntrada import (  # noqa: E402
+    COMPETICOES_VALIDAS,
     NOME_MANIFESTO,
     EntradaInvalidaError,
     lerManifestoSha256,
+    nomeArquivoEtapas,
+    nomeArquivoEtapasWeb,
+    nomeArquivoPlanilhaWeb,
     validarDadosHelga,
 )
 
-NOME_PLANILHA = "exportadoSiteHelga.xlsx"
+NOME_PLANILHA = nomeArquivoPlanilhaWeb("CCO")
 PREFIXOS_CATEGORIAS_FORA_DO_CCO: tuple[str, ...] = ("Militar",)
 
 # Códigos de status do Helga (tabela Status do banco).
@@ -377,6 +381,9 @@ def main() -> int:
         description="Gera o JSON complementar de um ano a partir da planilha exportada do site de resultados do Helga."
     )
     parser.add_argument("--ano", type=int, required=True, help="Ano da edição (ex.: 2025)")
+    parser.add_argument(
+        "--competicao", choices=list(COMPETICOES_VALIDAS), default="CCO", help="Competição da planilha (CCO ou CCOS)",
+    )
     parser.add_argument("--etapa-nova", action="append", default=[], metavar="NUM|DATA|SIGLA_CLUBE|LOCAL|COMPETITION_ID",
                         help="Metadados de etapa que não existe no banco (repetível)")
     parser.add_argument("--alias-clube", action="append", default=[], metavar="NOME NO SITE=SIGLA",
@@ -386,9 +393,10 @@ def main() -> int:
     raiz = RAIZ
     pastaDados = os.path.join(raiz, "Dados")
     pastaAno = os.path.join(pastaDados, str(args.ano))
-    caminhoXlsx = os.path.join(pastaAno, "entradas", NOME_PLANILHA)
-    caminhoBase = os.path.join(pastaAno, "extraidos", f"etapasHelga{args.ano}.json")
-    caminhoSaida = os.path.join(pastaAno, "extraidos", f"etapasHelgaWeb{args.ano}.json")
+    nomePlanilha = nomeArquivoPlanilhaWeb(args.competicao)
+    caminhoXlsx = os.path.join(pastaAno, "entradas", nomePlanilha)
+    caminhoBase = os.path.join(pastaAno, "extraidos", nomeArquivoEtapas(args.competicao))
+    caminhoSaida = os.path.join(pastaAno, "extraidos", nomeArquivoEtapasWeb(args.competicao))
     for caminho in (caminhoXlsx, caminhoBase):
         if not os.path.isfile(caminho):
             print(f"Arquivo não encontrado: {caminho}", file=sys.stderr)
@@ -400,7 +408,7 @@ def main() -> int:
         sha256 = calcularSha256(caminhoXlsx)
         alias = dict(_lerAlias(t) for t in args.alias_clube)
         complemento, avisos = extrairComplemento(caminhoXlsx, args.ano, base, etapasNovas, sha256, alias)
-        situacao = registrarNoManifesto(pastaDados, args.ano, NOME_PLANILHA, sha256)
+        situacao = registrarNoManifesto(pastaDados, args.ano, nomePlanilha, sha256)
     except (ValueError, OSError) as erro:
         print(f"Extração recusada: {erro}", file=sys.stderr)
         return 1

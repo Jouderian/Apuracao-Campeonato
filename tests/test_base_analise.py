@@ -77,7 +77,7 @@ def _dadosAno() -> DadosAno:
         ],
     }, "Sintetico.mdb", HASH)
     return DadosAno(ano=2026, etapas=etapas, percursos=percursos, parciais=parciais,
-                    fontes=[("etapasHelga2026.json", HASH)])
+                    fontes=[("etapasHelgaCCO.json", HASH)])
 
 
 class BaseTemporaria(unittest.TestCase):

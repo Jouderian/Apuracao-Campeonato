@@ -6,7 +6,7 @@ As regras esportivas aplicadas por este motor seguem os regulamentos oficiais ma
 
 **Cada edição é apurada pelo regulamento do seu próprio ano** (`Documentos/<ano>/` do repositório de regulamentos): o 2025 não tem descarte e desempata de outra forma que o 2026, por exemplo. As regras de cada ano ficam em [`src/motorCalculo/regulamentos.py`](src/motorCalculo/regulamentos.py) (hoje 2025 e 2026), e um ano sem regras registradas não é apurado. Para apurar: `python src/apurarCampeonato.py --ano <ano> --competicao CCO` (o `--ano` é obrigatório). Detalhes em [`apurar-etapa.md`](.agents/workflows/apurar-etapa.md) e na [ADR-005](.agents/wiki/decisions/ADR-005-regulamento-por-ano-na-apuracao.md).
 
-A cada ano importado, `python src/gerarApresentacao.py --ano <ano>` gera `Dados/<ano>/apresentacao<ano>.pdf`, a apresentação com as estatísticas de participação da edição e o comparativo dos últimos três anos ([spec](.agents/specs/apresentacao-anual/spec.md)).
+A cada ano importado, `python src/gerarApresentacao.py --ano <ano>` gera `Dados/<ano>/apresentacao.pdf`, a apresentação com as estatísticas de participação da edição e o comparativo dos últimos três anos ([spec](.agents/specs/apresentacao-anual/spec.md)).
 
 ## Estrutura do Repositório
 

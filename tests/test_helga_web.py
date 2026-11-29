@@ -64,7 +64,7 @@ def _planilha(pasta: str, resultados: list[tuple[Any, ...]], inscritos: list[tup
     wsR = wb.create_sheet(f"resultadoEtapa{etapa}")
     for linha in resultados:
         wsR.append(linha)
-    caminho = os.path.join(pasta, "exportadoSiteHelga.xlsx")
+    caminho = os.path.join(pasta, "exportadoSiteHelgaCCO.xlsx")
     wb.save(caminho)
     return caminho
 
@@ -118,7 +118,7 @@ class TestExtracao(unittest.TestCase):
         self.assertEqual((regs[5]["statusCodigo"], regs[5]["statusSigla"]), (3, "NP"))   # inscrito que não largou
         self.assertEqual(complemento["etapas"][0]["numeroEtapa"], 2)
         self.assertEqual(list(complemento["perfisAtletas"]), ["5"])   # só o atleta fora do cadastro
-        self.assertEqual(complemento["fonte"], "exportadoSiteHelga.xlsx")
+        self.assertEqual(complemento["fonte"], "exportadoSiteHelgaCCO.xlsx")
         self.assertEqual(avisos, [])
         validarDadosHelga(complemento)
 
@@ -177,10 +177,10 @@ class TestManifestoEMesclagem(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             with open(os.path.join(pasta, "arquivosCongelados.sha256"), "w", encoding="utf-8") as fh:
                 fh.write("# cabecalho\n")
-            self.assertEqual(registrarNoManifesto(pasta, 2025, "exportadoSiteHelga.xlsx", HASH), "novo")
-            self.assertEqual(registrarNoManifesto(pasta, 2025, "exportadoSiteHelga.xlsx", HASH), "já registrado")
+            self.assertEqual(registrarNoManifesto(pasta, 2025, "exportadoSiteHelgaCCO.xlsx", HASH), "novo")
+            self.assertEqual(registrarNoManifesto(pasta, 2025, "exportadoSiteHelgaCCO.xlsx", HASH), "já registrado")
             with self.assertRaises(EntradaInvalidaError):
-                registrarNoManifesto(pasta, 2025, "exportadoSiteHelga.xlsx", "b" * 64)
+                registrarNoManifesto(pasta, 2025, "exportadoSiteHelgaCCO.xlsx", "b" * 64)
 
     def test_complemento_substitui_a_etapa_do_banco(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -200,7 +200,7 @@ class TestManifestoEMesclagem(unittest.TestCase):
             os.makedirs(pastaExtraidos)
             base = _base()
             complemento, _ = extrairComplemento(_planilha(raiz, RESULTADOS, INSCRITOS, etapa=3), 2025, base, {}, HASH)
-            for nome, dados in (("etapasHelga2025.json", base), ("etapasHelgaWeb2025.json", complemento)):
+            for nome, dados in (("etapasHelgaCCO.json", base), ("etapasHelgaWebCCO.json", complemento)):
                 with open(os.path.join(pastaExtraidos, nome), "w", encoding="utf-8") as fh:
                     json.dump(dados, fh)
             manifesto = os.path.join(raiz, "arquivosCongelados.sha256")
@@ -209,10 +209,47 @@ class TestManifestoEMesclagem(unittest.TestCase):
             with self.assertRaises(EntradaInvalidaError):   # planilha ainda não congelada
                 carregarDadosDoAno(2025, raiz)
             with open(manifesto, "a", encoding="utf-8") as fh:
-                fh.write(f"{HASH}  2025/exportadoSiteHelga.xlsx\n")
+                fh.write(f"{HASH}  2025/exportadoSiteHelgaCCO.xlsx\n")
             dados, usados = carregarDadosDoAno(2025, raiz)
-        self.assertEqual(usados, ["etapasHelga2025.json", "etapasHelgaWeb2025.json"])
+        self.assertEqual(usados, ["etapasHelgaCCO.json", "etapasHelgaWebCCO.json"])
         self.assertEqual([e["numeroEtapa"] for e in dados["etapas"]], [1, 3])
+
+    def test_carregar_dados_do_ano_isola_ccos_de_cco_na_mesma_pasta(self):
+        with tempfile.TemporaryDirectory() as raiz:
+            pastaExtraidos = os.path.join(raiz, "2025", "extraidos")
+            os.makedirs(pastaExtraidos)
+            baseCco = _base()
+            baseCcos = _base()
+            baseCcos["fonte"] = "HelgaDatCCOS.mdb"
+            baseCcos["etapas"] = [{"numeroEtapa": 1, "competitionId": 99}]
+            baseCcos["registrosEtapas"] = [
+                {**baseCcos["registrosEtapas"][0], "etapa": 1, "competitionId": 99},
+            ]
+            webCcos = _base()
+            webCcos["fonte"] = "exportadoSiteHelgaCCOS.xlsx"
+            webCcos["etapas"] = [{"numeroEtapa": 1, "competitionId": 88}]
+            webCcos["registrosEtapas"] = [
+                {**webCcos["registrosEtapas"][0], "etapa": 1, "competitionId": 88},
+            ]
+            for nome, dados in (
+                ("etapasHelgaCCO.json", baseCco),
+                ("etapasHelgaCCOS.json", baseCcos),
+                ("etapasHelgaWebCCOS.json", webCcos),
+            ):
+                with open(os.path.join(pastaExtraidos, nome), "w", encoding="utf-8") as fh:
+                    json.dump(dados, fh)
+            with open(os.path.join(raiz, "arquivosCongelados.sha256"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    f"{'0' * 64}  2025/Sintetico.mdb\n"
+                    f"{'0' * 64}  2025/HelgaDatCCOS.mdb\n"
+                    f"{'0' * 64}  2025/exportadoSiteHelgaCCOS.xlsx\n"
+                )
+            dadosCco, usadosCco = carregarDadosDoAno(2025, raiz, "CCO")
+            dadosCcos, usadosCcos = carregarDadosDoAno(2025, raiz, "CCOS")
+        self.assertEqual(usadosCco, ["etapasHelgaCCO.json"])
+        self.assertEqual([e["competitionId"] for e in dadosCco["etapas"]], [36, 37])
+        self.assertEqual(usadosCcos, ["etapasHelgaCCOS.json", "etapasHelgaWebCCOS.json"])
+        self.assertEqual([e["competitionId"] for e in dadosCcos["etapas"]], [88])
 
 
 if __name__ == "__main__":

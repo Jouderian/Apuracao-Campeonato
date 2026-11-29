@@ -16,4 +16,4 @@ Módulo responsável por ler o arquivo de banco de dados (`HelgaDat.mdb`) produz
 ## Critérios de Aceitação
 - [x] Utilitário de inspeção e extração ([`extrairHelga.py`](../../../src/extracaoAccess/extrairHelga.py)) capaz de mapear e extrair as tabelas do `HelgaDat.mdb` com esquema documentado em [`.agents/wiki/schema-access.md`](../../wiki/schema-access.md).
 - [x] Registro do hash SHA-256 do arquivo `.mdb` em [`Dados/arquivosCongelados.sha256`](../../../Dados/arquivosCongelados.sha256).
-- [x] Extração higienizada ([`Dados/2026/extraidos/etapasHelga2026.json`](../../../Dados/2026/extraidos/etapasHelga2026.json)) separada da pasta `entradas/`, onde ficam apenas o `.mdb` e [`Dados/2026/entradas/voluntariosCCO.md`](../../../Dados/2026/entradas/voluntariosCCO.md).
+- [x] Extração higienizada ([`Dados/2026/extraidos/etapasHelgaCCO.json`](../../../Dados/2026/extraidos/etapasHelgaCCO.json)) separada da pasta `entradas/`, onde ficam apenas o `.mdb` e [`Dados/2026/entradas/voluntariosCCO.md`](../../../Dados/2026/entradas/voluntariosCCO.md).

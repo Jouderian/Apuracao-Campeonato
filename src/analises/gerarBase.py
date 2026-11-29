@@ -25,6 +25,10 @@ from src.extracaoAccess.escopoAnalise import ehCategoriaNaoCompetitiva  # noqa: 
 from src.extracaoAccess.validarEntrada import (  # noqa: E402
     EntradaInvalidaError,
     conferirHashNoManifesto,
+    extrairCompeticaoDoArquivoExtraido,
+    nomeArquivoEtapas,
+    nomeArquivoParciais,
+    nomeArquivoPercursos,
     validarDadosHelga,
     validarDadosParciais,
     validarDadosPercursos,
@@ -125,17 +129,21 @@ def carregarAno(ano: int, pastaDados: str) -> DadosAno:
         fontes.append((nome, dados["sha256Fonte"]))
         return dados
 
-    etapas = ler(f"etapasHelga{ano}.json", validarDadosHelga)
+    etapas = ler(nomeArquivoEtapas("CCO"), validarDadosHelga)
     substituidas: set[int] = set()
-    for caminho in sorted(glob.glob(os.path.join(pasta, f"etapasHelgaWeb{ano}*.json"))):
+    for caminho in sorted(glob.glob(os.path.join(pasta, "etapasHelgaWebCCO*.json"))):
+        if extrairCompeticaoDoArquivoExtraido(os.path.basename(caminho)) != "CCO":
+            continue
         complemento = ler(os.path.basename(caminho), validarDadosHelga)
         substituidas |= {e["numeroEtapa"] for e in complemento["etapas"]}
 
     resultado = DadosAno(ano=ano, etapas=semCategoriasNaoCompetitivas(etapasApenasDoBanco(etapas, substituidas)))
-    if os.path.isfile(os.path.join(pasta, f"percursosHelga{ano}.json")):
-        resultado.percursos = ler(f"percursosHelga{ano}.json", validarDadosPercursos)
-    if os.path.isfile(os.path.join(pasta, f"parciaisHelga{ano}.json")):
-        resultado.parciais = ler(f"parciaisHelga{ano}.json", validarDadosParciais)
+    nomePercursos = nomeArquivoPercursos("CCO")
+    nomeParciais = nomeArquivoParciais("CCO")
+    if os.path.isfile(os.path.join(pasta, nomePercursos)):
+        resultado.percursos = ler(nomePercursos, validarDadosPercursos)
+    if os.path.isfile(os.path.join(pasta, nomeParciais)):
+        resultado.parciais = ler(nomeParciais, validarDadosParciais)
     resultado.fontes = sorted(set(fontes))
     return resultado
 
@@ -239,10 +247,11 @@ def construirBase(caminhoSaida: str, anos: list[DadosAno]) -> None:
 
 
 def anosDisponiveis(pastaDados: str) -> list[int]:
-    """Anos com `etapasHelga<ano>.json` em Dados/<ano>/extraidos/."""
+    """Anos com `etapasHelgaCCO.json` em Dados/<ano>/extraidos/."""
     return sorted(
         int(nome) for nome in os.listdir(pastaDados)
-        if nome.isdigit() and os.path.isfile(os.path.join(pastaDados, nome, "extraidos", f"etapasHelga{nome}.json"))
+        if nome.isdigit()
+        and os.path.isfile(os.path.join(pastaDados, nome, "extraidos", nomeArquivoEtapas("CCO")))
     )
 
 
@@ -260,7 +269,7 @@ def main() -> int:
         print(f"Entrada recusada: {erro}", file=sys.stderr)
         return 1
     if not carregados:
-        print("Nenhum ano com etapasHelga<ano>.json em Dados/<ano>/extraidos/.", file=sys.stderr)
+        print("Nenhum ano com etapasHelgaCCO.json em Dados/<ano>/extraidos/.", file=sys.stderr)
         return 1
 
     construirBase(args.saida, carregados)

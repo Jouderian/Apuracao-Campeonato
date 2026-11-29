@@ -10,25 +10,25 @@ Esta página documenta a estrutura real das tabelas do software de apuração **
 
 ## Como extrair os dados higienizados de um banco Helga
 
-Coloque o arquivo `HelgaDat.mdb` em `Dados/<ano>/entradas/` (protegido pelo `.gitignore`) junto com `voluntariosCCO.md` e execute:
+Coloque o arquivo `HelgaDat<competicao>.mdb` em `Dados/<ano>/entradas/` (protegido pelo `.gitignore`) junto com `voluntarios<competicao>.md` e execute:
 
 ```powershell
-python src/extracaoAccess/extrairHelga.py --mdb "Dados/2026/entradas/HelgaDat.mdb" --saida "Dados/2026/extraidos/etapasHelga2026.json"
+python src/extracaoAccess/extrairHelga.py --ano 2026 --competicao CCO
 ```
 
 Para a análise de desempenho (distância e subida dos percursos), extraia também os percursos:
 
 ```powershell
-python src/extracaoAccess/extrairPercursos.py --ano 2026
+python src/extracaoAccess/extrairPercursos.py --ano 2026 --competicao CCO
 ```
 
-O arquivo `Dados/<ano>/extraidos/percursosHelga<ano>.json` só é gerado se o hash do `.mdb` constar do manifesto, e seu ritmo se consulta com `python src/analises/ritmoAtletas.py --ano <ano>`.
+O arquivo `Dados/<ano>/extraidos/percursosHelga<competicao>.json` só é gerado se o hash do `.mdb` constar do manifesto, e seu ritmo se consulta com `python src/analises/ritmoAtletas.py --ano <ano> --competicao <competicao>`.
 
 Para as parciais por posto (Camada B), com o mesmo requisito de hash:
 
 ```powershell
-python src/extracaoAccess/extrairParciais.py --ano 2026
-python src/analises/parciaisAtleta.py --ano 2026 --etapa 4 --cbo <CBO>
+python src/extracaoAccess/extrairParciais.py --ano 2026 --competicao CCO
+python src/analises/parciaisAtleta.py --ano 2026 --competicao CCO --etapa 4 --cbo <CBO>
 ```
 
 ## Tabelas Principais do `HelgaDat.mdb`

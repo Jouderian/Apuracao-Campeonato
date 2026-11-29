@@ -18,8 +18,11 @@ if RAIZ not in sys.path:
 from src.analises.parciais import calcularRitmosPorTrecho  # noqa: E402
 from src.analises.ritmo import formatarRitmo  # noqa: E402
 from src.extracaoAccess.validarEntrada import (  # noqa: E402
+    COMPETICOES_VALIDAS,
     EntradaInvalidaError,
     conferirHashNoManifesto,
+    nomeArquivoEtapas,
+    nomeArquivoParciais,
     validarDadosHelga,
     validarDadosParciais,
 )
@@ -40,6 +43,9 @@ def _mmss(segundos: int) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Parciais e ritmo por trecho de um atleta (informativo).")
     parser.add_argument("--ano", type=int, default=2026, help="Ano da edição")
+    parser.add_argument(
+        "--competicao", choices=list(COMPETICOES_VALIDAS), default="CCO", help="Competição (CCO ou CCOS)",
+    )
     parser.add_argument("--etapa", type=int, required=True, help="Número da etapa")
     parser.add_argument("--cbo", type=int, required=True, help="Número CBO do atleta")
     args = parser.parse_args()
@@ -47,8 +53,8 @@ def main() -> int:
     pastaDados = os.path.join(RAIZ, "Dados")
     pastaExtraidos = os.path.join(pastaDados, str(args.ano), "extraidos")
     try:
-        dadosEtapas = _lerJson(os.path.join(pastaExtraidos, f"etapasHelga{args.ano}.json"))
-        dadosParciais = _lerJson(os.path.join(pastaExtraidos, f"parciaisHelga{args.ano}.json"))
+        dadosEtapas = _lerJson(os.path.join(pastaExtraidos, nomeArquivoEtapas(args.competicao)))
+        dadosParciais = _lerJson(os.path.join(pastaExtraidos, nomeArquivoParciais(args.competicao)))
         validarDadosHelga(dadosEtapas)
         validarDadosParciais(dadosParciais)
         conferirHashNoManifesto(dadosEtapas, args.ano, pastaDados)
