@@ -1,10 +1,15 @@
 # Atualizações automáticas e revisáveis de dependências e de GitHub Actions (cadeia de suprimentos).
+# Os PRs chegam às segundas, 06:00 (America/Fortaleza), no começo do expediente; a triagem está em
+# .agents/workflows/atualizar-repositorio.md.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Fortaleza
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(root)"
@@ -20,6 +25,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Fortaleza
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(ci)"
