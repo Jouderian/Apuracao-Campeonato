@@ -1,6 +1,6 @@
 {
   "fonte": "HelgaDatCCOS.mdb",
-  "sha256Fonte": "1cbade31aeedddd48b2172a3b52efdd46946d1c4e5491a540eaa18896a5bce6c",
+  "sha256Fonte": "b63625d2f00f712b8f94987606c4bed2aa2d902a70b82207a073eec2173f6786",
   "percursos": [
     {
       "percursoId": 3333,
@@ -3199,63 +3199,63 @@
       "runnerPk": 103471,
       "percursoId": 3360,
       "horaLargada": "08:47:00",
-      "horaChegada": null
+      "horaChegada": "09:02:34"
     },
     {
       "competitionId": 38,
       "runnerPk": 104126,
       "percursoId": 3363,
       "horaLargada": "08:32:00",
-      "horaChegada": null
+      "horaChegada": "08:53:16"
     },
     {
       "competitionId": 38,
       "runnerPk": 106822,
       "percursoId": 3363,
       "horaLargada": "08:30:00",
-      "horaChegada": null
+      "horaChegada": "08:52:05"
     },
     {
       "competitionId": 38,
       "runnerPk": 106830,
       "percursoId": 3364,
       "horaLargada": "08:51:00",
-      "horaChegada": null
+      "horaChegada": "09:09:50"
     },
     {
       "competitionId": 38,
       "runnerPk": 107232,
       "percursoId": 3363,
       "horaLargada": "08:45:00",
-      "horaChegada": null
+      "horaChegada": "09:01:47"
     },
     {
       "competitionId": 38,
       "runnerPk": 107291,
       "percursoId": 3363,
       "horaLargada": "08:43:00",
-      "horaChegada": null
+      "horaChegada": "08:59:03"
     },
     {
       "competitionId": 38,
       "runnerPk": 107305,
       "percursoId": 3363,
       "horaLargada": "08:46:00",
-      "horaChegada": null
+      "horaChegada": "09:00:48"
     },
     {
       "competitionId": 38,
       "runnerPk": 107338,
       "percursoId": 3366,
       "horaLargada": "08:44:00",
-      "horaChegada": null
+      "horaChegada": "09:04:14"
     },
     {
       "competitionId": 38,
       "runnerPk": 107646,
       "percursoId": 3363,
       "horaLargada": "08:39:00",
-      "horaChegada": null
+      "horaChegada": "08:56:05"
     },
     {
       "competitionId": 38,
@@ -3269,70 +3269,70 @@
       "runnerPk": 107658,
       "percursoId": 3362,
       "horaLargada": "08:57:00",
-      "horaChegada": null
+      "horaChegada": "09:17:41"
     },
     {
       "competitionId": 38,
       "runnerPk": 107660,
       "percursoId": 3362,
       "horaLargada": "08:58:00",
-      "horaChegada": null
+      "horaChegada": "09:15:06"
     },
     {
       "competitionId": 38,
       "runnerPk": 107885,
       "percursoId": 3362,
       "horaLargada": "09:03:00",
-      "horaChegada": null
+      "horaChegada": "09:18:09"
     },
     {
       "competitionId": 38,
       "runnerPk": 109918,
       "percursoId": 3368,
       "horaLargada": "08:44:00",
-      "horaChegada": null
+      "horaChegada": "09:25:21"
     },
     {
       "competitionId": 38,
       "runnerPk": 110097,
       "percursoId": 3367,
       "horaLargada": "08:40:00",
-      "horaChegada": null
+      "horaChegada": "09:29:58"
     },
     {
       "competitionId": 38,
       "runnerPk": 110483,
       "percursoId": 3360,
       "horaLargada": "08:46:00",
-      "horaChegada": null
+      "horaChegada": "09:02:36"
     },
     {
       "competitionId": 38,
       "runnerPk": 110486,
       "percursoId": 3359,
       "horaLargada": "09:04:00",
-      "horaChegada": null
+      "horaChegada": "09:20:51"
     },
     {
       "competitionId": 38,
       "runnerPk": 111860,
       "percursoId": 3361,
       "horaLargada": "08:33:00",
-      "horaChegada": null
+      "horaChegada": "08:47:06"
     },
     {
       "competitionId": 38,
       "runnerPk": 112032,
       "percursoId": 3364,
       "horaLargada": "08:43:00",
-      "horaChegada": null
+      "horaChegada": "09:06:03"
     },
     {
       "competitionId": 38,
       "runnerPk": 112077,
       "percursoId": 3368,
       "horaLargada": "08:52:00",
-      "horaChegada": null
+      "horaChegada": "09:06:11"
     },
     {
       "competitionId": 38,
@@ -3346,168 +3346,168 @@
       "runnerPk": 112611,
       "percursoId": 3363,
       "horaLargada": "08:31:00",
-      "horaChegada": null
+      "horaChegada": "08:56:58"
     },
     {
       "competitionId": 38,
       "runnerPk": 113785,
       "percursoId": 3362,
       "horaLargada": "09:01:00",
-      "horaChegada": null
+      "horaChegada": "09:16:59"
     },
     {
       "competitionId": 38,
       "runnerPk": 113945,
       "percursoId": 3363,
       "horaLargada": "08:41:00",
-      "horaChegada": null
+      "horaChegada": "08:58:42"
     },
     {
       "competitionId": 38,
       "runnerPk": 118529,
       "percursoId": 3364,
       "horaLargada": "08:54:00",
-      "horaChegada": null
+      "horaChegada": "09:12:08"
     },
     {
       "competitionId": 38,
       "runnerPk": 118563,
       "percursoId": 3368,
       "horaLargada": "08:39:00",
-      "horaChegada": null
+      "horaChegada": "09:14:17"
     },
     {
       "competitionId": 38,
       "runnerPk": 118573,
       "percursoId": 3363,
       "horaLargada": "08:40:00",
-      "horaChegada": null
+      "horaChegada": "08:56:15"
     },
     {
       "competitionId": 38,
       "runnerPk": 119149,
       "percursoId": 3366,
       "horaLargada": "08:39:00",
-      "horaChegada": null
+      "horaChegada": "08:57:21"
     },
     {
       "competitionId": 38,
       "runnerPk": 119380,
       "percursoId": 3367,
       "horaLargada": "08:30:00",
-      "horaChegada": null
+      "horaChegada": "08:52:30"
     },
     {
       "competitionId": 38,
       "runnerPk": 119428,
       "percursoId": 3366,
       "horaLargada": "08:43:00",
-      "horaChegada": null
+      "horaChegada": "09:04:18"
     },
     {
       "competitionId": 38,
       "runnerPk": 119433,
       "percursoId": 3359,
       "horaLargada": "09:02:00",
-      "horaChegada": null
+      "horaChegada": "09:20:32"
     },
     {
       "competitionId": 38,
       "runnerPk": 120678,
       "percursoId": 3368,
       "horaLargada": "08:37:00",
-      "horaChegada": null
+      "horaChegada": "09:12:36"
     },
     {
       "competitionId": 38,
       "runnerPk": 120936,
       "percursoId": 3368,
       "horaLargada": "08:34:00",
-      "horaChegada": null
+      "horaChegada": "09:12:35"
     },
     {
       "competitionId": 38,
       "runnerPk": 121972,
       "percursoId": 3367,
       "horaLargada": "08:42:00",
-      "horaChegada": null
+      "horaChegada": "09:09:38"
     },
     {
       "competitionId": 38,
       "runnerPk": 121978,
       "percursoId": 3368,
       "horaLargada": "08:33:00",
-      "horaChegada": null
+      "horaChegada": "09:12:31"
     },
     {
       "competitionId": 38,
       "runnerPk": 122047,
       "percursoId": 3368,
       "horaLargada": "08:38:00",
-      "horaChegada": null
+      "horaChegada": "09:12:40"
     },
     {
       "competitionId": 38,
       "runnerPk": 122261,
       "percursoId": 3362,
       "horaLargada": "09:04:00",
-      "horaChegada": null
+      "horaChegada": "09:19:22"
     },
     {
       "competitionId": 38,
       "runnerPk": 122279,
       "percursoId": 3368,
       "horaLargada": "08:45:00",
-      "horaChegada": null
+      "horaChegada": "09:06:27"
     },
     {
       "competitionId": 38,
       "runnerPk": 123268,
       "percursoId": 3365,
       "horaLargada": "08:56:00",
-      "horaChegada": null
+      "horaChegada": "09:23:09"
     },
     {
       "competitionId": 38,
       "runnerPk": 123330,
       "percursoId": 3370,
       "horaLargada": "09:00:00",
-      "horaChegada": null
+      "horaChegada": "09:16:08"
     },
     {
       "competitionId": 38,
       "runnerPk": 123335,
       "percursoId": 3367,
       "horaLargada": "08:41:00",
-      "horaChegada": null
+      "horaChegada": "08:59:33"
     },
     {
       "competitionId": 38,
       "runnerPk": 123363,
       "percursoId": 3361,
       "horaLargada": "08:49:00",
-      "horaChegada": null
+      "horaChegada": "09:10:50"
     },
     {
       "competitionId": 38,
       "runnerPk": 123431,
       "percursoId": 3366,
       "horaLargada": "08:38:00",
-      "horaChegada": null
+      "horaChegada": "08:58:21"
     },
     {
       "competitionId": 38,
       "runnerPk": 123628,
       "percursoId": 3370,
       "horaLargada": "08:37:00",
-      "horaChegada": null
+      "horaChegada": "08:55:30"
     },
     {
       "competitionId": 38,
       "runnerPk": 123651,
       "percursoId": 3362,
       "horaLargada": "09:02:00",
-      "horaChegada": null
+      "horaChegada": "09:16:15"
     },
     {
       "competitionId": 38,
@@ -3521,14 +3521,14 @@
       "runnerPk": 123736,
       "percursoId": 3359,
       "horaLargada": "09:03:00",
-      "horaChegada": null
+      "horaChegada": "09:22:01"
     },
     {
       "competitionId": 38,
       "runnerPk": 123816,
       "percursoId": 3361,
       "horaLargada": "08:35:00",
-      "horaChegada": null
+      "horaChegada": "08:50:49"
     },
     {
       "competitionId": 38,
@@ -3542,56 +3542,56 @@
       "runnerPk": 123883,
       "percursoId": 3363,
       "horaLargada": "08:44:00",
-      "horaChegada": null
+      "horaChegada": "09:00:55"
     },
     {
       "competitionId": 38,
       "runnerPk": 123899,
       "percursoId": 3364,
       "horaLargada": "08:42:00",
-      "horaChegada": null
+      "horaChegada": "09:06:24"
     },
     {
       "competitionId": 38,
       "runnerPk": 123934,
       "percursoId": 3362,
       "horaLargada": "09:00:00",
-      "horaChegada": null
+      "horaChegada": "09:15:46"
     },
     {
       "competitionId": 38,
       "runnerPk": 124014,
       "percursoId": 3363,
       "horaLargada": "08:55:00",
-      "horaChegada": null
+      "horaChegada": "09:11:33"
     },
     {
       "competitionId": 38,
       "runnerPk": 124146,
       "percursoId": 3367,
       "horaLargada": "08:55:00",
-      "horaChegada": null
+      "horaChegada": "09:06:00"
     },
     {
       "competitionId": 38,
       "runnerPk": 124206,
       "percursoId": 3363,
       "horaLargada": "08:42:00",
-      "horaChegada": null
+      "horaChegada": "08:57:10"
     },
     {
       "competitionId": 38,
       "runnerPk": 124406,
       "percursoId": 3363,
       "horaLargada": "08:56:00",
-      "horaChegada": null
+      "horaChegada": "09:09:21"
     },
     {
       "competitionId": 38,
       "runnerPk": 124618,
       "percursoId": 3365,
       "horaLargada": "08:57:00",
-      "horaChegada": null
+      "horaChegada": "09:23:51"
     },
     {
       "competitionId": 38,
@@ -3605,42 +3605,42 @@
       "runnerPk": 124854,
       "percursoId": 3367,
       "horaLargada": "08:48:00",
-      "horaChegada": null
+      "horaChegada": "09:06:25"
     },
     {
       "competitionId": 38,
       "runnerPk": 127655,
       "percursoId": 3362,
       "horaLargada": "08:59:00",
-      "horaChegada": null
+      "horaChegada": "09:14:20"
     },
     {
       "competitionId": 38,
       "runnerPk": 134154,
       "percursoId": 3364,
       "horaLargada": "08:44:00",
-      "horaChegada": null
+      "horaChegada": "09:01:00"
     },
     {
       "competitionId": 38,
       "runnerPk": 134199,
       "percursoId": 3365,
       "horaLargada": "09:02:00",
-      "horaChegada": null
+      "horaChegada": "09:18:22"
     },
     {
       "competitionId": 38,
       "runnerPk": 134215,
       "percursoId": 3359,
       "horaLargada": "09:01:00",
-      "horaChegada": null
+      "horaChegada": "09:20:20"
     },
     {
       "competitionId": 38,
       "runnerPk": 134251,
       "percursoId": 3363,
       "horaLargada": "08:37:00",
-      "horaChegada": null
+      "horaChegada": "08:52:54"
     },
     {
       "competitionId": 38,
@@ -3661,91 +3661,91 @@
       "runnerPk": 134461,
       "percursoId": 3371,
       "horaLargada": "08:41:00",
-      "horaChegada": null
+      "horaChegada": "08:57:36"
     },
     {
       "competitionId": 38,
       "runnerPk": 134468,
       "percursoId": 3363,
       "horaLargada": "08:36:00",
-      "horaChegada": null
+      "horaChegada": "08:56:47"
     },
     {
       "competitionId": 38,
       "runnerPk": 134553,
       "percursoId": 3359,
       "horaLargada": "09:05:00",
-      "horaChegada": null
+      "horaChegada": "09:16:31"
     },
     {
       "competitionId": 38,
       "runnerPk": 134668,
       "percursoId": 3368,
       "horaLargada": "08:43:00",
-      "horaChegada": null
+      "horaChegada": "09:08:34"
     },
     {
       "competitionId": 38,
       "runnerPk": 134736,
       "percursoId": 3366,
       "horaLargada": "08:32:00",
-      "horaChegada": null
+      "horaChegada": "08:46:51"
     },
     {
       "competitionId": 38,
       "runnerPk": 134745,
       "percursoId": 3360,
       "horaLargada": "08:48:00",
-      "horaChegada": null
+      "horaChegada": "09:05:35"
     },
     {
       "competitionId": 38,
       "runnerPk": 135632,
       "percursoId": 3359,
       "horaLargada": "09:00:00",
-      "horaChegada": null
+      "horaChegada": "09:14:05"
     },
     {
       "competitionId": 38,
       "runnerPk": 135636,
       "percursoId": 3366,
       "horaLargada": "08:30:00",
-      "horaChegada": null
+      "horaChegada": "08:49:27"
     },
     {
       "competitionId": 38,
       "runnerPk": 136308,
       "percursoId": 3370,
       "horaLargada": "08:53:00",
-      "horaChegada": null
+      "horaChegada": "09:16:00"
     },
     {
       "competitionId": 38,
       "runnerPk": 136499,
       "percursoId": 3364,
       "horaLargada": "08:50:00",
-      "horaChegada": null
+      "horaChegada": "09:11:11"
     },
     {
       "competitionId": 38,
       "runnerPk": 136564,
       "percursoId": 3367,
       "horaLargada": "08:31:00",
-      "horaChegada": null
+      "horaChegada": "08:56:27"
     },
     {
       "competitionId": 38,
       "runnerPk": 136629,
       "percursoId": 3363,
       "horaLargada": "08:54:00",
-      "horaChegada": null
+      "horaChegada": "09:11:36"
     },
     {
       "competitionId": 38,
       "runnerPk": 136863,
       "percursoId": 3366,
       "horaLargada": "08:34:00",
-      "horaChegada": null
+      "horaChegada": "08:53:03"
     },
     {
       "competitionId": 38,
@@ -3759,28 +3759,28 @@
       "runnerPk": 137237,
       "percursoId": 3368,
       "horaLargada": "08:51:00",
-      "horaChegada": null
+      "horaChegada": "09:04:47"
     },
     {
       "competitionId": 38,
       "runnerPk": 137317,
       "percursoId": 3367,
       "horaLargada": "08:36:00",
-      "horaChegada": null
+      "horaChegada": "08:55:01"
     },
     {
       "competitionId": 38,
       "runnerPk": 137624,
       "percursoId": 3360,
       "horaLargada": "08:45:00",
-      "horaChegada": null
+      "horaChegada": "09:03:08"
     },
     {
       "competitionId": 38,
       "runnerPk": 137725,
       "percursoId": 3371,
       "horaLargada": "08:34:00",
-      "horaChegada": null
+      "horaChegada": "08:52:36"
     },
     {
       "competitionId": 38,
@@ -3794,245 +3794,245 @@
       "runnerPk": 138004,
       "percursoId": 3369,
       "horaLargada": "08:47:00",
-      "horaChegada": null
+      "horaChegada": "09:00:56"
     },
     {
       "competitionId": 38,
       "runnerPk": 138146,
       "percursoId": 3363,
       "horaLargada": "08:53:00",
-      "horaChegada": null
+      "horaChegada": "09:04:43"
     },
     {
       "competitionId": 38,
       "runnerPk": 138330,
       "percursoId": 3361,
       "horaLargada": "08:36:00",
-      "horaChegada": null
+      "horaChegada": "08:49:56"
     },
     {
       "competitionId": 38,
       "runnerPk": 138335,
       "percursoId": 3367,
       "horaLargada": "08:54:00",
-      "horaChegada": null
+      "horaChegada": "09:08:00"
     },
     {
       "competitionId": 38,
       "runnerPk": 138349,
       "percursoId": 3371,
       "horaLargada": "08:40:00",
-      "horaChegada": null
+      "horaChegada": "08:55:08"
     },
     {
       "competitionId": 38,
       "runnerPk": 138354,
       "percursoId": 3366,
       "horaLargada": "08:41:00",
-      "horaChegada": null
+      "horaChegada": "09:01:16"
     },
     {
       "competitionId": 38,
       "runnerPk": 138355,
       "percursoId": 3363,
       "horaLargada": "08:35:00",
-      "horaChegada": null
+      "horaChegada": "08:58:59"
     },
     {
       "competitionId": 38,
       "runnerPk": 138413,
       "percursoId": 3367,
       "horaLargada": "08:50:00",
-      "horaChegada": null
+      "horaChegada": "09:07:57"
     },
     {
       "competitionId": 38,
       "runnerPk": 138526,
       "percursoId": 3366,
       "horaLargada": "08:42:00",
-      "horaChegada": null
+      "horaChegada": "09:04:40"
     },
     {
       "competitionId": 38,
       "runnerPk": 138577,
       "percursoId": 3361,
       "horaLargada": "08:34:00",
-      "horaChegada": null
+      "horaChegada": "08:46:55"
     },
     {
       "competitionId": 38,
       "runnerPk": 138636,
       "percursoId": 3371,
       "horaLargada": "08:42:00",
-      "horaChegada": null
+      "horaChegada": "08:51:42"
     },
     {
       "competitionId": 38,
       "runnerPk": 138637,
       "percursoId": 3371,
       "horaLargada": "08:33:00",
-      "horaChegada": null
+      "horaChegada": "09:12:00"
     },
     {
       "competitionId": 38,
       "runnerPk": 138778,
       "percursoId": 3370,
       "horaLargada": "08:57:00",
-      "horaChegada": null
+      "horaChegada": "09:12:49"
     },
     {
       "competitionId": 38,
       "runnerPk": 138779,
       "percursoId": 3369,
       "horaLargada": "09:05:00",
-      "horaChegada": null
+      "horaChegada": "09:19:02"
     },
     {
       "competitionId": 38,
       "runnerPk": 138780,
       "percursoId": 3367,
       "horaLargada": "08:56:00",
-      "horaChegada": null
+      "horaChegada": "09:06:53"
     },
     {
       "competitionId": 38,
       "runnerPk": 138781,
       "percursoId": 3361,
       "horaLargada": "08:31:00",
-      "horaChegada": null
+      "horaChegada": "08:43:44"
     },
     {
       "competitionId": 38,
       "runnerPk": 138782,
       "percursoId": 3365,
       "horaLargada": "08:49:00",
-      "horaChegada": null
+      "horaChegada": "09:08:30"
     },
     {
       "competitionId": 38,
       "runnerPk": 138783,
       "percursoId": 3365,
       "horaLargada": "09:06:00",
-      "horaChegada": null
+      "horaChegada": "09:19:55"
     },
     {
       "competitionId": 38,
       "runnerPk": 138784,
       "percursoId": 3369,
       "horaLargada": "09:02:00",
-      "horaChegada": null
+      "horaChegada": "09:21:09"
     },
     {
       "competitionId": 38,
       "runnerPk": 138785,
       "percursoId": 3365,
       "horaLargada": "09:03:00",
-      "horaChegada": null
+      "horaChegada": "09:22:59"
     },
     {
       "competitionId": 38,
       "runnerPk": 138786,
       "percursoId": 3365,
       "horaLargada": "08:50:00",
-      "horaChegada": null
+      "horaChegada": "09:11:49"
     },
     {
       "competitionId": 38,
       "runnerPk": 138787,
       "percursoId": 3365,
       "horaLargada": "08:52:00",
-      "horaChegada": null
+      "horaChegada": "09:17:02"
     },
     {
       "competitionId": 38,
       "runnerPk": 138788,
       "percursoId": 3365,
       "horaLargada": "09:00:00",
-      "horaChegada": null
+      "horaChegada": "09:20:32"
     },
     {
       "competitionId": 38,
       "runnerPk": 138789,
       "percursoId": 3365,
       "horaLargada": "08:58:00",
-      "horaChegada": null
+      "horaChegada": "09:13:41"
     },
     {
       "competitionId": 38,
       "runnerPk": 138790,
       "percursoId": 3365,
       "horaLargada": "08:48:00",
-      "horaChegada": null
+      "horaChegada": "09:08:29"
     },
     {
       "competitionId": 38,
       "runnerPk": 138791,
       "percursoId": 3365,
       "horaLargada": "08:55:00",
-      "horaChegada": null
+      "horaChegada": "09:13:16"
     },
     {
       "competitionId": 38,
       "runnerPk": 138792,
       "percursoId": 3365,
       "horaLargada": "09:04:00",
-      "horaChegada": null
+      "horaChegada": "09:20:45"
     },
     {
       "competitionId": 38,
       "runnerPk": 138793,
       "percursoId": 3365,
       "horaLargada": "08:53:00",
-      "horaChegada": null
+      "horaChegada": "09:16:05"
     },
     {
       "competitionId": 38,
       "runnerPk": 138794,
       "percursoId": 3369,
       "horaLargada": "09:04:00",
-      "horaChegada": null
+      "horaChegada": "09:13:31"
     },
     {
       "competitionId": 38,
       "runnerPk": 138795,
       "percursoId": 3365,
       "horaLargada": "09:05:00",
-      "horaChegada": null
+      "horaChegada": "09:20:14"
     },
     {
       "competitionId": 38,
       "runnerPk": 138796,
       "percursoId": 3365,
       "horaLargada": "08:59:00",
-      "horaChegada": null
+      "horaChegada": "09:13:28"
     },
     {
       "competitionId": 38,
       "runnerPk": 138797,
       "percursoId": 3365,
       "horaLargada": "08:54:00",
-      "horaChegada": null
+      "horaChegada": "09:13:39"
     },
     {
       "competitionId": 38,
       "runnerPk": 138798,
       "percursoId": 3365,
       "horaLargada": "08:51:00",
-      "horaChegada": null
+      "horaChegada": "09:14:41"
     },
     {
       "competitionId": 38,
       "runnerPk": 138800,
       "percursoId": 3361,
       "horaLargada": "08:32:00",
-      "horaChegada": null
+      "horaChegada": "08:45:52"
     },
     {
       "competitionId": 38,
       "runnerPk": 138801,
       "percursoId": 3361,
       "horaLargada": "08:38:00",
-      "horaChegada": null
+      "horaChegada": "08:50:24"
     },
     {
       "competitionId": 38,
@@ -4053,126 +4053,126 @@
       "runnerPk": 138804,
       "percursoId": 3366,
       "horaLargada": "08:33:00",
-      "horaChegada": null
+      "horaChegada": "08:46:27"
     },
     {
       "competitionId": 38,
       "runnerPk": 138805,
       "percursoId": 3368,
       "horaLargada": "08:57:00",
-      "horaChegada": null
+      "horaChegada": "09:12:51"
     },
     {
       "competitionId": 38,
       "runnerPk": 138806,
       "percursoId": 3368,
       "horaLargada": "08:58:00",
-      "horaChegada": null
+      "horaChegada": "09:17:03"
     },
     {
       "competitionId": 38,
       "runnerPk": 138807,
       "percursoId": 3366,
       "horaLargada": "08:31:00",
-      "horaChegada": null
+      "horaChegada": "08:52:51"
     },
     {
       "competitionId": 38,
       "runnerPk": 138808,
       "percursoId": 3370,
       "horaLargada": "08:32:00",
-      "horaChegada": null
+      "horaChegada": "08:47:57"
     },
     {
       "competitionId": 38,
       "runnerPk": 138809,
       "percursoId": 3369,
       "horaLargada": "08:49:00",
-      "horaChegada": null
+      "horaChegada": "09:02:43"
     },
     {
       "competitionId": 38,
       "runnerPk": 138810,
       "percursoId": 3370,
       "horaLargada": "08:58:00",
-      "horaChegada": null
+      "horaChegada": "09:34:40"
     },
     {
       "competitionId": 38,
       "runnerPk": 138811,
       "percursoId": 3370,
       "horaLargada": "08:59:00",
-      "horaChegada": null
+      "horaChegada": "09:17:28"
     },
     {
       "competitionId": 38,
       "runnerPk": 138812,
       "percursoId": 3369,
       "horaLargada": "08:55:00",
-      "horaChegada": null
+      "horaChegada": "09:11:05"
     },
     {
       "competitionId": 38,
       "runnerPk": 138813,
       "percursoId": 3370,
       "horaLargada": "08:30:00",
-      "horaChegada": null
+      "horaChegada": "08:46:02"
     },
     {
       "competitionId": 38,
       "runnerPk": 138814,
       "percursoId": 3370,
       "horaLargada": "08:52:00",
-      "horaChegada": null
+      "horaChegada": "09:16:50"
     },
     {
       "competitionId": 38,
       "runnerPk": 138815,
       "percursoId": 3370,
       "horaLargada": "08:38:00",
-      "horaChegada": null
+      "horaChegada": "09:01:22"
     },
     {
       "competitionId": 38,
       "runnerPk": 138816,
       "percursoId": 3366,
       "horaLargada": "08:40:00",
-      "horaChegada": null
+      "horaChegada": "09:06:10"
     },
     {
       "competitionId": 38,
       "runnerPk": 138817,
       "percursoId": 3370,
       "horaLargada": "08:31:00",
-      "horaChegada": null
+      "horaChegada": "08:52:58"
     },
     {
       "competitionId": 38,
       "runnerPk": 138818,
       "percursoId": 3369,
       "horaLargada": "09:01:00",
-      "horaChegada": null
+      "horaChegada": "09:14:09"
     },
     {
       "competitionId": 38,
       "runnerPk": 138819,
       "percursoId": 3369,
       "horaLargada": "08:50:00",
-      "horaChegada": null
+      "horaChegada": "09:01:53"
     },
     {
       "competitionId": 38,
       "runnerPk": 138820,
       "percursoId": 3369,
       "horaLargada": "09:03:00",
-      "horaChegada": null
+      "horaChegada": "09:28:00"
     },
     {
       "competitionId": 38,
       "runnerPk": 138821,
       "percursoId": 3369,
       "horaLargada": "08:56:00",
-      "horaChegada": null
+      "horaChegada": "09:06:18"
     },
     {
       "competitionId": 38,
@@ -4193,42 +4193,42 @@
       "runnerPk": 138824,
       "percursoId": 3367,
       "horaLargada": "08:32:00",
-      "horaChegada": null
+      "horaChegada": "08:48:34"
     },
     {
       "competitionId": 38,
       "runnerPk": 138825,
       "percursoId": 3361,
       "horaLargada": "08:37:00",
-      "horaChegada": null
+      "horaChegada": "08:48:26"
     },
     {
       "competitionId": 38,
       "runnerPk": 138826,
       "percursoId": 3370,
       "horaLargada": "08:35:00",
-      "horaChegada": null
+      "horaChegada": "08:54:36"
     },
     {
       "competitionId": 38,
       "runnerPk": 138827,
       "percursoId": 3368,
       "horaLargada": "08:53:00",
-      "horaChegada": null
+      "horaChegada": "09:04:19"
     },
     {
       "competitionId": 38,
       "runnerPk": 138829,
       "percursoId": 3367,
       "horaLargada": "08:47:00",
-      "horaChegada": null
+      "horaChegada": "09:03:31"
     },
     {
       "competitionId": 38,
       "runnerPk": 138830,
       "percursoId": 3367,
       "horaLargada": "08:49:00",
-      "horaChegada": null
+      "horaChegada": "09:11:36"
     },
     {
       "competitionId": 38,
@@ -4242,14 +4242,14 @@
       "runnerPk": 138833,
       "percursoId": 3369,
       "horaLargada": "08:48:00",
-      "horaChegada": null
+      "horaChegada": "09:02:10"
     },
     {
       "competitionId": 38,
       "runnerPk": 138834,
       "percursoId": 3365,
       "horaLargada": "09:01:00",
-      "horaChegada": null
+      "horaChegada": "09:22:16"
     },
     {
       "competitionId": 38,
@@ -4263,7 +4263,7 @@
       "runnerPk": 138836,
       "percursoId": 3370,
       "horaLargada": "08:36:00",
-      "horaChegada": null
+      "horaChegada": "08:53:37"
     },
     {
       "competitionId": 38,
