@@ -119,6 +119,23 @@ class TestDescarteEVoluntarios(unittest.TestCase):
         self.assertEqual(lido['unificacoesCbo'][0]['cboProvisorio'], 990004)
         self.assertEqual(lido['unificacoesCbo'][0]['cboOficial'], 24219)
         self.assertEqual(lido['unificacoesCbo'][0]['clubeSigla'], 'TRILHA NORTE')
+        self.assertIsNone(lido['arbitroEvento'])
+
+    def test_arbitro_unico_do_evento_fora_da_tabela(self):
+        md = (
+            "## Voluntários por Etapa\n\n"
+            "| Etapa | CBO | Voluntário / Convocado |\n| :---: | :---: | :--- |\n| 1ª | 10641 | Fulano |\n\n"
+            "## Árbitros Convocados pela FECORI\n\n"
+            "> **Árbitro do evento:** 7327 — Lucas Lima Correia (QA/FECORI 67), COqueiro. "
+            "Atua em todos os percursos.\n\n"
+            "| Etapa | CBO | Árbitro | QA/FECORI |\n| :---: | :---: | :--- | :---: |\n"
+        )
+        lido = lerVoluntariosMarkdown(md)
+        self.assertEqual(lido['arbitroEvento'], {
+            "cbo": 7327, "nome": "Lucas Lima Correia", "funcao": "arbitro", "qaFecori": 67, "clubeSigla": "COqueiro",
+        })
+        self.assertEqual(lido['arbitros'], [])
+        self.assertEqual([v['cbo'] for v in lido['voluntarios']], [10641])
 
 
 class TestPontuacaoClubes(unittest.TestCase):
