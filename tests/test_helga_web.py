@@ -11,6 +11,7 @@ from openpyxl import Workbook
 
 from src.extracaoAccess.leitorHelgaWeb import (
     extrairComplemento,
+    lerListaPartida,
     registrarNoManifesto,
     resolverTempoSegundos,
 )
@@ -170,6 +171,20 @@ class TestExtracao(unittest.TestCase):
         beto = ("2.", FLAG, "Beto", 2, "BRA", "Clube A", dt.timedelta(hours=30), "10'00\"", "+0:00")
         _, avisos = self._extrair([*RESULTADOS[:3], beto, *RESULTADOS[4:]])
         self.assertTrue(any("mesmo tempo" in a for a in avisos))
+
+    def test_tempo_datetime_1900_resolve_mmss_acima_de_24_min(self):
+        self.assertEqual(resolverTempoSegundos(dt.datetime(1900, 1, 1, 15, 0), "32'30\"", 1200), 39 * 60)
+
+    def test_lista_partida_tabular_com_sigla_e_categoria_maiuscula(self):
+        linhas = [
+            ("CBO", "Nome", "Clube", "Sicard", "Categoria"),
+            (1, "Ana", "AAA", 9991, "H ADULTO A"),
+        ]
+        inscritos, problemas = lerListaPartida(linhas)
+        self.assertEqual(problemas, [])
+        self.assertEqual(len(inscritos), 1)
+        self.assertEqual(inscritos[0]["clubeNome"], "AAA")
+        self.assertEqual(inscritos[0]["categoria"], "H ADULTO A")
 
 
 class TestManifestoEMesclagem(unittest.TestCase):

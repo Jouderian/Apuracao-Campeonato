@@ -1,6 +1,8 @@
 # Manifesto de integridade SHA-256 dos bancos de dados brutos (.mdb / .accdb) de cada etapa.
 # Formato: <sha256_em_minusculas>  <ano>/<nome_do_arquivo>
 53548335d2e95bd4af0aa179a8a9e58a49d9fb9e89ff831b55d57de61085f2a8  2024/HelgaDatCCO.mdb
+1cbade31aeedddd48b2172a3b52efdd46946d1c4e5491a540eaa18896a5bce6c  2024/HelgaDatCCOS.mdb
+a88294119397336a7af0759363602d258f22fecba74f0d9aa0227d68afd0bf05  2024/exportadoSiteHelgaCCOS.xlsx
 d8bc71a89a9995e4c57d29d3291190cd904e7902a7c884aaf95c2c40d89a1e9c  2025/HelgaDatCCO.mdb
 4873b2743c869bf61a247d4e018ad229aa1c616c1e74cae9466defcf88d3fdec  2026/HelgaDatCCO.mdb
 a7b2db05f73841f3bfccb6a4d550930a23f11952c31ccd9b31351b8931ec5258  2025/exportadoSiteHelgaCCO.xlsx

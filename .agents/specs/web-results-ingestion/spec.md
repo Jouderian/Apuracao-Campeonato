@@ -15,9 +15,9 @@ Em 2025 o banco da 2ª etapa se perdeu e o da 3ª trazia as inscrições sem nen
 
 ## Entrada (planilha)
 Uma aba `listaPartidaEtapa<N>` e uma `resultadoEtapa<N>` por etapa.
-- **Lista de partida:** blocos por clube (`<Clube> (<n>)`), com uma linha por inscrito: CBO, nome, código do Helga (`#id#`), horário de largada e categoria.
+- **Lista de partida:** blocos por clube (`<Clube> (<n>)`), com uma linha por inscrito: CBO, nome, código do Helga (`#id#`), horário de largada e categoria; ou tabela corrida com cabeçalho `CBO`, `Nome`, `Clube` (sigla), `Sicard` e `Categoria` (normalizada para os nomes canônicos do banco).
 - **Resultado:** blocos por categoria (`<Categoria> (<n>) length <m>m ...`), com colocação (`1.`, `2.`... ou `NCL`, `OT`, `ACT`), CBO, nome, clube, tempo, min/km e diferença para o líder.
-- O Excel lê os tempos `mm:ss` como `hh:mm`. O tempo de cada atleta é a leitura que bate com min/km × distância da categoria; sem uma única leitura compatível, a extração é recusada.
+- O Excel lê os tempos `mm:ss` como `hh:mm` (e tempos `>= 24:00` como `timedelta` com dias ou `datetime` a partir de `1900-01-01`). O tempo de cada atleta é a leitura que bate com min/km × distância da categoria; sem uma única leitura compatível, a extração é recusada.
 
 ## Regras
 1. **Categorias fora do CCO:** categorias com prefixo `Militar` não valem para o CCO e são ignoradas (na 3ª etapa de 2025, a Operação Militar correu junto; no banco elas constavam como `Aberto C/D/H/L`).

@@ -19,7 +19,7 @@ description: Decisão de suportar o CCOS em pasta única por ano com sufixo de c
 ## Decisão
 
 1. **Pasta única `Dados/<ano>/` com sufixo `CCO` ou `CCOS` nos arquivos por competição:**
-   - `entradas/`: `HelgaDat<competicao>.mdb`/`.accdb` (bancos separados por competição, ignorados pelo Git por LGPD), `exportadoSiteHelga<competicao>.xlsx` (quando usada, [ADR-006](ADR-006-planilha-do-site-helga-como-fonte-complementar.md)) e `voluntarios<competicao>.md`.
+   - `entradas/`: `HelgaDat<competicao>.mdb`/`.accdb` (bancos separados por competição, versionados conforme [ADR-012](ADR-012-versionamento-bancos-access.md)), `exportadoSiteHelga<competicao>.xlsx` (quando usada, [ADR-006](ADR-006-planilha-do-site-helga-como-fonte-complementar.md)) e `voluntarios<competicao>.md`.
    - `extraidos/`: `etapasHelga<competicao>.json`, `etapasHelgaWeb<competicao>.json`, `percursosHelga<competicao>.json` e `parciaisHelga<competicao>.json` (sem `<ano>` redundante no nome do arquivo, pois a pasta mãe já identifica o ano).
    - `resultados/`: `apuracaoCampeonato<competicao>.xlsx`, `resultadoParcial<competicao>.pdf`, `resultadoIndividual<competicao>.(md|pdf)` e `resultadoClubes<competicao>.(md|pdf)`.
    - Raiz de `Dados/<ano>/`: `logo<competicao>.*` e `apresentacao.pdf` (única no ano, sem repetir `<ano>` no nome).

@@ -8,9 +8,7 @@ venv/
 .coverage
 htmlcov/
 
-# Microsoft Access — bancos brutos (proteção LGPD) e arquivos de lock
-*.mdb
-*.accdb
+# Microsoft Access — arquivos de lock temporários (bancos .mdb/.accdb são versionados; ADR-012)
 *.ldb
 *.laccdb
 

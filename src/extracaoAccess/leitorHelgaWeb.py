@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import Counter
 from typing import Any
 
@@ -68,10 +69,14 @@ def formatarTempo(segundos: int) -> str:
 def _leiturasDoTempo(celula: Any) -> dict[str, int]:
     """Duas leituras possíveis da célula de tempo.
 
-    `mmss`: a página mostrava `mm:ss` e o Excel guardou o minuto como hora e o segundo como minuto.
+    `mmss`: a página mostrava `mm:ss` e o Excel guardou o minuto como hora e o segundo como minuto
+    (inclusive valores `>= 24:00`, que o Excel grava como `timedelta` com dias ou `datetime` em `1900-01-...`).
     `hmmss`: a página mostrava `h:mm:ss`. Só existe `mmss` quando o campo de segundos da célula é zero.
     """
-    if isinstance(celula, dt.timedelta):
+    if isinstance(celula, dt.datetime):
+        dias = (celula.date() - dt.date(1899, 12, 31)).days
+        horas, minutos, segundos = dias * 24 + celula.hour, celula.minute, celula.second
+    elif isinstance(celula, dt.timedelta):
         horas, minutos, segundos = celula.days * 24 + celula.seconds // 3600, celula.seconds % 3600 // 60, celula.seconds % 60
     elif isinstance(celula, dt.time):
         horas, minutos, segundos = celula.hour, celula.minute, celula.second
@@ -95,8 +100,57 @@ def resolverTempoSegundos(celula: Any, minKm: Any, comprimentoMetros: int) -> in
     return compativeis[0] if len(compativeis) == 1 else None
 
 
+def _semAcentoMinusculo(texto: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", _limpar(texto).lower())
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch))
+
+
+_ABREVIACOES_CATEGORIA: tuple[tuple[str, str], ...] = (
+    ("infantil", "infant"),
+    ("juvenil", "juven"),
+    ("veterano", "vet"),
+)
+
+
+def _chaveCategoria(texto: str) -> str:
+    chave = _semAcentoMinusculo(texto)
+    for completo, abreviado in _ABREVIACOES_CATEGORIA:
+        chave = re.sub(rf"\b{completo}\b", abreviado, chave)
+    return chave
+
+
+def _lerListaPartidaTabular(linhas: list[tuple[Any, ...]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Lê lista de partida em tabela corrida (`CBO`, `Nome`, `Clube`, `Sicard`, `Categoria`)."""
+    cabecalho = [_semAcentoMinusculo(str(c or "")) for c in linhas[0]]
+    obrigatorias = ("cbo", "nome", "clube", "categoria")
+    faltando = [col for col in obrigatorias if col not in cabecalho]
+    if faltando:
+        return [], [f"lista de partida tabular sem coluna(s): {', '.join(faltando)}"]
+    idxCbo, idxNome = cabecalho.index("cbo"), cabecalho.index("nome")
+    idxClube, idxCat = cabecalho.index("clube"), cabecalho.index("categoria")
+    idxSicard = cabecalho.index("sicard") if "sicard" in cabecalho else -1
+
+    inscritos: list[dict[str, Any]] = []
+    for linha in linhas[1:]:
+        cbo = _celula(linha, idxCbo)
+        if cbo is None or (isinstance(cbo, str) and not cbo.strip()):
+            continue
+        if not isinstance(cbo, int) or isinstance(cbo, bool):
+            continue
+        sicard = _celula(linha, idxSicard) if idxSicard >= 0 else None
+        runnerPk = int(sicard) if isinstance(sicard, int) and not isinstance(sicard, bool) else 0
+        inscritos.append({
+            "cbo": cbo, "nome": _limpar(_celula(linha, idxNome)), "runnerPk": runnerPk,
+            "categoria": _limpar(_celula(linha, idxCat)), "clubeNome": _limpar(_celula(linha, idxClube)),
+        })
+    return inscritos, []
+
+
 def lerListaPartida(linhas: list[tuple[Any, ...]]) -> tuple[list[dict[str, Any]], list[str]]:
-    """Lê a aba de lista de partida (blocos por clube); devolve os inscritos e os problemas."""
+    """Lê a aba de lista de partida (blocos por clube ou tabela corrida); devolve os inscritos e os problemas."""
+    if linhas and _limpar(_celula(linhas[0], 0)).upper() == "CBO":
+        return _lerListaPartidaTabular(linhas)
+
     inscritos: list[dict[str, Any]] = []
     problemas: list[str] = []
     clube, esperado, lidos = "", 0, 0
@@ -212,7 +266,14 @@ def montarRegistrosEtapa(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Cruza lista de partida e resultado e devolve os registros da etapa (no formato do JSON do banco)."""
     problemas: list[str] = []
-    inscritos = [i for i in inscritos if not _foraDoCco(i["categoria"])]
+    mapaCategorias = {_chaveCategoria(cat): cat for cat in categoriaIdPorNome}
+    for r in resultados:
+        mapaCategorias.setdefault(_chaveCategoria(r["categoria"]), r["categoria"])
+    inscritos = [
+        {**i, "categoria": mapaCategorias.get(_chaveCategoria(i["categoria"]), i["categoria"])}
+        for i in inscritos
+        if not _foraDoCco(i["categoria"])
+    ]
     resultados = [r for r in resultados if not _foraDoCco(r["categoria"])]
 
     chaves = Counter((i["cbo"], i["categoria"]) for i in inscritos)
@@ -278,6 +339,9 @@ def extrairComplemento(
         raise EntradaInvalidaError("planilha sem abas listaPartidaEtapa<N> e resultadoEtapa<N>")
 
     clubesPorNome = {_limpar(c["nome"]): c for c in base["clubes"]}
+    for c in base["clubes"]:
+        clubesPorNome.setdefault(_limpar(c["sigla"]), c)
+        clubesPorNome.setdefault(_limpar(c["sigla"]).upper(), c)
     problemas: list[str] = []
     clubesPorSigla = {c["sigla"]: c for c in base["clubes"]}
     for nomeNoSite, sigla in (aliasClubes or {}).items():

@@ -23,6 +23,7 @@ description: Índice da base de conhecimento do projeto — decisões arquitetur
 | [ADR-009](decisions/ADR-009-base-sqlite-gerada-para-analise-de-desempenho.md) | Base SQLite gerada para a análise de desempenho | JSON continuam a fonte oficial; base SQLite derivada (ignorada pelo Git), consultada só para leitura por script, com dicionário de dados em Markdown; sem dependência nova |
 | [ADR-010](decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md) | Suporte ao CCOS e nomenclatura por competição | Sufixo `CCO`/`CCOS` em `Dados/<ano>/`, edição romana e terminologia em `RegrasRegulamento`, base SQLite multi-competição e apresentação anual única |
 | [ADR-011](decisions/ADR-011-regras-do-ccos-no-motor-de-calculo.md) | Regras do CCOS no motor de cálculo | Sem teto de 3 atletas em clubes de 2023/2024, voluntários do CCOS sem mínimo de metade e desempates de 2024 e 2027 |
+| [ADR-012](decisions/ADR-012-versionamento-bancos-access.md) | Versionamento dos bancos Access (`HelgaDat`) | Remoção de `.mdb` e `.accdb` do `.gitignore` após confirmação de ausência de dados sensíveis; bancos passam a ser versionados em `Dados/<ano>/entradas/` |
 
 ## Páginas Técnicas
 

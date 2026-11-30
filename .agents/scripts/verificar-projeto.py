@@ -112,7 +112,7 @@ def checar_indice_specs(raiz):
 
 
 # --------------------------------------------------------------------------
-# 4. Proteção LGPD: nenhum arquivo .mdb ou .accdb deve estar rastreado no Git.
+# 4. Integridade por manifesto SHA-256 dos bancos de entrada (.mdb / .accdb).
 # --------------------------------------------------------------------------
 def checar_manifesto_sha256(raiz):
     manifesto_rel = 'Dados/arquivosCongelados.sha256'

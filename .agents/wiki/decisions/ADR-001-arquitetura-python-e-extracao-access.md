@@ -19,7 +19,7 @@ O projeto precisa calcular os resultados individuais e por clubes do Campeonato 
    - `src/motorCalculo/`: núcleo de funções puras em Python padrão que recebe os dados higienizados das etapas e aplica as regras esportivas dos Arts. 31 a 35 do Regulamento.
    - `src/relatorios/`: gera as tabelas e documentos finais de classificação em Markdown, PDF e Excel.
 3. **Proteção LGPD e Congelamento SHA-256:**
-   - Os arquivos `.mdb` e `.accdb` são bloqueados no `.gitignore`.
+   - *(Atualizado pela [ADR-012](ADR-012-versionamento-bancos-access.md): após confirmação de que os bancos `HelgaDat` não contêm dados pessoais sensíveis, `.mdb` e `.accdb` foram removidos do `.gitignore` e passaram a ser versionados em `Dados/<ano>/entradas/`.)*
    - O arquivo [`Dados/arquivosCongelados.sha256`](../../../Dados/arquivosCongelados.sha256) registra o hash SHA-256 de cada banco original utilizado, garantindo que qualquer auditoria possa comprovar qual arquivo bruto deu origem à extração.
 
 ## Consequências

@@ -21,10 +21,10 @@ A cada ano importado, `python src/gerarApresentacao.py --ano <ano>` gera `Dados/
 
 ## Privacidade e Auditabilidade (LGPD)
 
-Os arquivos brutos do Microsoft Access (`.mdb` / `.accdb`) não são versionados diretamente no Git para proteger dados pessoais sensíveis de atletas. Em vez disso:
+Os arquivos do Microsoft Access (`HelgaDat<competicao>.mdb` / `.accdb`) fornecidos pela FECORI contêm exclusivamente dados da competição e informações já públicas dos atletas, sendo versionados em `Dados/<ano>/entradas/` ([ADR-012](.agents/wiki/decisions/ADR-012-versionamento-bancos-access.md)). Para garantir auditabilidade e minimização de dados:
 
 1. O hash **SHA-256** do arquivo original de cada etapa é registrado em [`Dados/arquivosCongelados.sha256`](Dados/arquivosCongelados.sha256) para garantir rastreabilidade e imutabilidade.
-2. Apenas os dados estritamente necessários para a classificação esportiva (número CBO, nome do atleta, categoria, clube, tempo/colocação e situação na etapa) são extraídos e versionados em `Dados/<ano>/entradas/`.
+2. Apenas os dados estritamente necessários para a classificação esportiva (número CBO, nome do atleta, categoria, clube, tempo/colocação e situação na etapa, sem `anoNascimento`) são extraídos para os JSONs em `Dados/<ano>/extraidos/`.
 
 ## Verificação e Testes
 

@@ -10,7 +10,7 @@ Esta página documenta a estrutura real das tabelas do software de apuração **
 
 ## Como extrair os dados higienizados de um banco Helga
 
-Coloque o arquivo `HelgaDat<competicao>.mdb` em `Dados/<ano>/entradas/` (protegido pelo `.gitignore`) junto com `voluntarios<competicao>.md` e execute:
+Coloque o arquivo `HelgaDat<competicao>.mdb` em `Dados/<ano>/entradas/` junto com `voluntarios<competicao>.md` e execute:
 
 ```powershell
 python src/extracaoAccess/extrairHelga.py --ano 2026 --competicao CCO
