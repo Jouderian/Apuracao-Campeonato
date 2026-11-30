@@ -78,6 +78,22 @@ class EstatisticasEdicao:
     voluntarios: tuple[VoluntariosEtapa, ...]
     totalVoluntarios: int
     voluntariosPorClube: tuple[tuple[str, int], ...]
+    chavesAtletas: frozenset[int | str] = frozenset()
+
+    @property
+    def percentualDamas(self) -> int:
+        """Damas ÷ atletas com sexo informado, inteiro com a metade para cima (0 sem ninguém)."""
+        informados = self.homens + self.damas
+        if informados == 0:
+            return 0
+        return int((Decimal(self.damas) * 100 / Decimal(informados)).quantize(Decimal("1"), ROUND_HALF_UP))
+
+    @property
+    def participacoesPorAtleta(self) -> Decimal:
+        """Participações efetivas ÷ atletas, com uma casa decimal."""
+        if not self.atletas:
+            return Decimal(0)
+        return (Decimal(self.participacoes) / Decimal(self.atletas)).quantize(Decimal("0.1"), ROUND_HALF_UP)
 
     @property
     def homens(self) -> int:
@@ -196,6 +212,7 @@ def calcularEstatisticas(
     voluntarios = voluntarios or {}
     unificacoes = {u["cboProvisorio"]: u["cboOficial"] for u in voluntarios.get("unificacoesCbo", [])}
     arbitros = {a["etapa"]: a["nome"] for a in voluntarios.get("arbitros", [])}
+    arbitroEvento = (voluntarios.get("arbitroEvento") or {}).get("nome")   # CCOS: um só, vale para todos os percursos
     federacaoPorClube = {c["clubeId"]: c.get("federacaoSigla") for c in dadosHelga["clubes"]}
 
     registros = dadosHelga["registrosEtapas"]
@@ -207,7 +224,7 @@ def calcularEstatisticas(
             data=e.get("data", ""),
             local=e.get("local", ""),
             organizador=e.get("clubeOrganizadorSigla", ""),
-            arbitro=arbitros.get(e["numeroEtapa"]),
+            arbitro=arbitros.get(e["numeroEtapa"], arbitroEvento),
             inscritos=sum(1 for r in registros if r["etapa"] == e["numeroEtapa"]),
             competiram=sum(1 for r in efetivos if r["etapa"] == e["numeroEtapa"]),
         )
@@ -270,6 +287,48 @@ def calcularEstatisticas(
         voluntarios=tuple(VoluntariosEtapa(n, tuple(nomesPorEtapa[n])) for n in sorted(nomesPorEtapa)),
         totalVoluntarios=len(cbosVoluntarios),
         voluntariosPorClube=tuple(sorted(porClube.items(), key=lambda item: (-item[1], item[0].upper()))),
+        chavesAtletas=frozenset(ultimo),
+    )
+
+
+def atletasNasDuasCompeticoes(a: EstatisticasEdicao, b: EstatisticasEdicao) -> int:
+    """Atletas que aparecem nas duas edições (mesma chave de CBO, depois das unificações de cada competição)."""
+    return len(a.chavesAtletas & b.chavesAtletas)
+
+
+def clubesComparados(a: EstatisticasEdicao, b: EstatisticasEdicao) -> tuple[tuple[GrupoSexo, GrupoSexo], ...]:
+    """Clubes das duas edições lado a lado (zerado onde o clube não teve atletas), do maior total somado ao menor.
+
+    "Sem clube" fica por último. O primeiro grupo de cada par é da edição `a`, o segundo da `b`.
+    """
+    porNomeA = {c.nome: c for c in a.clubes}
+    porNomeB = {c.nome: c for c in b.clubes}
+    pares = [
+        (porNomeA.get(nome, GrupoSexo(nome, 0, 0, 0)), porNomeB.get(nome, GrupoSexo(nome, 0, 0, 0)))
+        for nome in {*porNomeA, *porNomeB}
+    ]
+    pares.sort(key=lambda p: (p[0].nome == SEM_CLUBE, -(p[0].total + p[1].total), p[0].nome.upper()))
+    return tuple(pares)
+
+
+def compararCompeticoes(a: EstatisticasEdicao, b: EstatisticasEdicao) -> tuple[IndicadorComparado, ...]:
+    """Indicadores do panorama do ano: o mesmo conjunto para as duas competições, na ordem `a`, `b`."""
+    def linha(nome: str, va: int | Decimal, vb: int | Decimal) -> IndicadorComparado:
+        return IndicadorComparado(nome, (Decimal(va), Decimal(vb)))
+
+    return (
+        linha("Etapas ou percursos", len(a.etapas), len(b.etapas)),
+        linha("Atletas que competiram", a.atletas, b.atletas),
+        linha("Homens", a.homens, b.homens),
+        linha("Damas", a.damas, b.damas),
+        linha("Damas (% dos atletas)", a.percentualDamas, b.percentualDamas),
+        linha("Inscrições", a.inscricoes, b.inscricoes),
+        linha("Participações efetivas", a.participacoes, b.participacoes),
+        linha("Participações por atleta", a.participacoesPorAtleta, b.participacoesPorAtleta),
+        linha("Média de atletas por etapa ou percurso", a.mediaPorEtapa, b.mediaPorEtapa),
+        linha("Atletas em todas as etapas ou percursos", a.atletasTodasEtapas, b.atletasTodasEtapas),
+        linha("Clubes com atletas", a.clubesComAtletas, b.clubesComAtletas),
+        linha("Voluntários", a.totalVoluntarios, b.totalVoluntarios),
     )
 
 
