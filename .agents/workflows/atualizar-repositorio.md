@@ -1,5 +1,5 @@
 ---
-description: Procedimento para levar uma mudança à main por PR — branch, verificação do projeto, apresentação ao usuário, PR e mesclagem autorizada.
+description: Procedimento para levar uma mudança à main por PR — branch, verificação do projeto, apresentação ao usuário, PR, mesclagem autorizada e triagem dos PRs do Dependabot.
 ---
 
 # Workflow: Atualizar Repositório Remoto
@@ -66,4 +66,22 @@ git fetch --prune origin
 ```
 
 Nunca apague branches de terceiros (Dependabot) nem branches com PR aberto.
+
+## 6. Triar os PRs do Dependabot
+
+O Dependabot abre PRs de atualização às segundas, 06:00 (America/Fortaleza), conforme [`.github/dependabot.yml`](../../.github/dependabot.yml). Nada os mescla sozinho: sem triagem eles ficam abertos e defasados em relação à `main`. Faça a triagem **depois de cada merge** e, no mínimo, **uma vez por semana**:
+
+```powershell
+gh pr list --state open
+gh pr view <N> --json mergeStateStatus,mergeable
+gh pr checks <N>
+gh pr diff <N>
+```
+
+Ao apresentar cada PR ao usuário, informe em até 3 linhas: os pacotes e as versões (de → para), o tipo da atualização (correção, menor ou maior), se mexe em dependência de execução ou só de desenvolvimento ou de CI, e o estado dos *checks*.
+
+- **Sugira a mesclagem** quando os *checks* passam, o estado é `CLEAN` e a atualização é de correção ou menor. Atualização maior exige leitura das notas de versão antes (o `dependabot.yml` já bloqueia o `pymupdf` 2.x).
+- **Só mescle com autorização expressa** do usuário: `gh pr merge <N> --rebase`. Logo depois de outro merge o estado pode vir `UNKNOWN`; espere alguns segundos e consulte de novo.
+- **Estado `BEHIND` ou `DIRTY`:** peça autorização para comentar `@dependabot rebase` no PR; o Dependabot refaz o branch e os *checks* rodam de novo.
+- **Depois do merge**, confira o CI da `main` (`gh run list --branch main`) e relate o resultado. O branch do Dependabot só é apagado com autorização do usuário.
 
