@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""PDF da apresentação anual do CCO (spec apresentacao-anual): slides 16:9 com as estatísticas de participação.
+"""PDF da apresentação anual (spec apresentacao-anual): slides 16:9 com as estatísticas de participação.
 
 Desenha com o PyMuPDF, como os demais PDFs do projeto. Os números chegam prontos de
 `src/analises/estatisticasEdicao.py`; aqui só se formata e se desenha.
@@ -7,14 +7,18 @@ Desenha com o PyMuPDF, como os demais PDFs do projeto. Os números chegam pronto
 import math
 import os
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from src.analises.estatisticasEdicao import (
+    ORDEM_NIVEIS,
     SEM_CLUBE,
     EstatisticasEdicao,
     GrupoSexo,
+    atletasNasDuasCompeticoes,
+    clubesComparados,
+    compararCompeticoes,
     compararEdicoes,
     variacaoPercentual,
 )
@@ -229,7 +233,7 @@ class _Grupo:
 
 def _colunasAgrupadas(
     deck: _Deck, page: Any, grupos: Sequence[_Grupo], cores: Sequence[Cor], x0: float, x1: float,
-    base: float, alturaMax: float, valoresDentro: bool, maximo: int | None = None,
+    base: float, alturaMax: float, valoresDentro: bool, maximo: int | None = None, sufixo: str = "",
 ) -> tuple[float, int]:
     """Colunas lado a lado por grupo; devolve (altura em pt por unidade, máximo usado na escala)."""
     maior = maximo or max((v for g in grupos for v in g.valores), default=1) or 1
@@ -246,11 +250,11 @@ def _colunasAgrupadas(
             altura = valor * escala
             _retangulo(page, bx, base - altura, bx + larguraBarra, base, cor)
             if valoresDentro and altura >= 22:
-                deck.texto(page, bx, bx + larguraBarra, base - 8, formatarInteiro(valor), 13,
+                deck.texto(page, bx, bx + larguraBarra, base - 8, formatarInteiro(valor) + sufixo, 13,
                            _corDoTextoSobre(cor), "center", negrito=True)
             else:
-                deck.texto(page, bx - 6, bx + larguraBarra + 6, base - altura - 6, formatarInteiro(valor), 13,
-                           ESCURO, "center", negrito=True)
+                deck.texto(page, bx - 6, bx + larguraBarra + 6, base - altura - 6, formatarInteiro(valor) + sufixo,
+                           13, ESCURO, "center", negrito=True)
         deck.texto(page, centro - larguraGrupo / 2, centro + larguraGrupo / 2, base + 20, grupo.rotulo, 14,
                    ESCURO, "center")
     _linha(page, x0, base, x1, base, ESCURO, 1.5)
@@ -301,6 +305,12 @@ class _Termos:
     ord: str
     artigoSing: str
     artigoPlur: str
+    rotular: bool = False   # no roteiro comparativo, todo slide por competição leva o nome dela, também o CCO
+
+
+def _prefixo(t: _Termos) -> str:
+    """`CCOS: ` nos títulos dos slides por competição; vazio no CCO do roteiro de uma competição só."""
+    return f"{t.competicao}: " if t.rotular or t.competicao != "CCO" else ""
 
 
 _TERMOS_POR_COMPETICAO: dict[str, _Termos] = {
@@ -331,9 +341,17 @@ def _capa(deck: _Deck, ano: int, edicao: str, extras: Sequence[BlocoCompeticao] 
     ySub = 330.0
     for linhaSub in subtitulos:
         ySub = deck.paragrafo(page, X0, ySub, 520, linhaSub, tamSub, CREME) + 6.0
-    if deck.logos.get("edicao"):
+    logos = [lg for lg in (deck.logos.get("edicao"), *deck.logos.get("extras", ())) if lg]
+    if len(logos) == 1:
         _retangulo(page, 616, 110, X1, 430, CLARO, 0.06)
-        page.insert_image(fitz.Rect(636, 130, X1 - 20, 410), stream=deck.logos["edicao"], keep_proportion=True)
+        page.insert_image(fitz.Rect(636, 130, X1 - 20, 410), stream=logos[0], keep_proportion=True)
+    elif logos:
+        # Uma logo por competição, em cartões empilhados.
+        altura = (320 - 16 * (len(logos) - 1)) / len(logos)
+        for indice, logo in enumerate(logos):
+            topo = 110 + indice * (altura + 16)
+            _retangulo(page, 616, topo, X1, topo + altura, CLARO, 0.06)
+            page.insert_image(fitz.Rect(636, topo + 10, X1 - 20, topo + altura - 10), stream=logo, keep_proportion=True)
 
 
 def _calendario(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
@@ -380,7 +398,7 @@ def _numeros(deck: _Deck, est: EstatisticasEdicao, edicao: str, t: _Termos) -> N
 def _etapas(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     page = deck.novoSlide(CLARO)
     maisPresente = max(est.etapas, key=lambda e: (e.competiram, -e.numero))
-    prefixo = "" if t.competicao == "CCO" else f"{t.competicao}: "
+    prefixo = _prefixo(t)
     deck.cabecalho(page, f"{prefixo}Atletas por {t.sing}",
                    f"{'A' if t.ord == 'ª' else 'O'} {maisPresente.numero}{t.ord} {t.sing} teve a maior presença")
     base, alturaMax = 440.0, 250.0
@@ -494,7 +512,7 @@ def _niveis(deck: _Deck, est: EstatisticasEdicao) -> None:
 
 def _frequencia(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     page = deck.novoSlide(CLARO)
-    prefixo = "" if t.competicao == "CCO" else f"{t.competicao}: "
+    prefixo = _prefixo(t)
     deck.cabecalho(page, f"{prefixo}Frequência no campeonato", f"Quant{'a' if t.ord == 'ª' else 'o'}s {t.plur} cada atleta correu")
     n = len(est.etapas)
     todas = est.atletasTodasEtapas
@@ -522,7 +540,7 @@ def _frequencia(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
 def _percursos(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     page = deck.novoSlide(CLARO)
     metros = sum(p.metrosSomados for p in est.percursos)
-    prefixo = "" if t.competicao == "CCO" else f"{t.competicao}: "
+    prefixo = _prefixo(t)
     deck.cabecalho(page, f"{prefixo}Os percursos", f"{formatarKm(metros)} km de percursos traçados")
     maisLongo = max(est.percursos, key=lambda p: (p.maiorMetros, -p.numero))
     quantidade = sum(p.quantidade for p in est.percursos)
@@ -560,10 +578,10 @@ def _percursos(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     deck.rodapeNumerado(page)
 
 
-def _evolucao(deck: _Deck, edicoes: Sequence[EstatisticasEdicao], notas: Sequence[str]) -> None:
+def _evolucao(deck: _Deck, edicoes: Sequence[EstatisticasEdicao], notas: Sequence[str], prefixo: str = "") -> None:
     page = deck.novoSlide(CLARO)
     anos = [e.ano for e in edicoes]
-    deck.cabecalho(page, "Evolução", f"Os últimos {len(anos)} anos: {anos[0]} a {anos[-1]}")
+    deck.cabecalho(page, f"{prefixo}Evolução", f"Os últimos {len(anos)} anos: {anos[0]} a {anos[-1]}")
     cabecalho = ["Indicador", *[str(a) for a in anos], f"{anos[-1]} x {anos[-2]}"]
     linhas = [cabecalho]
     for indicador in compararEdicoes(edicoes):
@@ -582,7 +600,7 @@ def _evolucao(deck: _Deck, edicoes: Sequence[EstatisticasEdicao], notas: Sequenc
 
 def _voluntarios(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     page = deck.novoSlide(CLARO)
-    prefixo = "" if t.competicao == "CCO" else f"{t.competicao}: "
+    prefixo = _prefixo(t)
     artigo = "as" if t.ord == "ª" else "os"
     deck.cabecalho(page, f"{prefixo}A equipe de voluntários", f"Quem fez {artigo} {t.plur} acontecerem")
     porClube = juntarLista([f"{sigla} {quantidade}" for sigla, quantidade in est.voluntariosPorClube])
@@ -612,6 +630,273 @@ def _voluntarios(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
         y += altura
         _linha(page, X0, y, X1, y, LINHA, 0.8)
     deck.rodapeNumerado(page)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Roteiro comparativo (CCO e CCOS no mesmo slide)
+# ---------------------------------------------------------------------------------------------------------------
+COR_CCO, COR_CCOS = MARROM, AZUL
+MAX_LINHAS_CLUBES_COMPARADOS = 11
+
+
+@dataclass(frozen=True)
+class _Lado:
+    """Uma das duas competições do roteiro comparativo, com a cor que a identifica em todos os slides."""
+
+    t: _Termos
+    est: EstatisticasEdicao
+    cor: Cor
+    romanos: str
+
+    @property
+    def sigla(self) -> str:
+        return self.t.competicao
+
+
+def _paineis(a: _Lado, b: _Lado) -> tuple[tuple[_Lado, float, float], tuple[_Lado, float, float]]:
+    """Dois painéis lado a lado, de largura igual, com um vão no meio."""
+    return (a, X0, X0 + 400.0), (b, X1 - 400.0, X1)
+
+
+def _legendaHorizontal(deck: _Deck, page: Any, x: float, y: float, itens: Sequence[tuple[Cor, str, bool]]) -> None:
+    for cor, texto, tracejado in itens:
+        if tracejado:
+            _linha(page, x, y - 4, x + 16, y - 4, cor, 2.0, tracejada=True)
+        else:
+            _retangulo(page, x, y - 10, x + 12, y + 2, cor, 0.15)
+        deck.texto(page, x + 22, X1, y, texto, 12)
+        x += 22 + deck.regular[2].text_length(texto, fontsize=12) + 24
+
+
+def _panorama(deck: _Deck, a: _Lado, b: _Lado) -> None:
+    page = deck.novoSlide(CLARO)
+    deck.cabecalho(page, f"Panorama {a.est.ano}", f"{a.sigla} e {b.sigla} em números")
+    larguras = (300.0, 120.0, 120.0)
+    linhas = [["Indicador", a.sigla, b.sigla]]
+    for indicador in compararCompeticoes(a.est, b.est):
+        sufixo = "%" if "%" in indicador.nome else ""
+        linhas.append([indicador.nome, *[formatarDecimal(v) + sufixo for v in indicador.valores]])
+    altura = min(26.0, 320 / len(linhas))
+    _tabela(deck, page, 150, larguras, linhas, ["left", "right", "right"], tam=min(13.0, altura * 0.55), altura=altura)
+    # Faixa na cor da competição sob o título da coluna: a mesma cor identifica a competição nos demais slides.
+    _retangulo(page, X0 + larguras[0], 150 + altura - 3, X0 + larguras[0] + larguras[1], 150 + altura, a.cor)
+    _retangulo(page, X0 + larguras[0] + larguras[1], 150 + altura - 3, X0 + sum(larguras), 150 + altura, b.cor)
+
+    comum = atletasNasDuasCompeticoes(a.est, b.est)
+    xCartao = X0 + sum(larguras) + 36
+    _retangulo(page, xCartao, 150, X1, 360, AREIA, 0.08)
+    deck.texto(page, xCartao + 20, X1 - 20, 220, formatarInteiro(comum), 54, MARROM, negrito=True)
+    y = deck.paragrafo(page, xCartao + 20, 250, X1 - xCartao - 40,
+                       f"{plural(comum, 'atleta correu', 'atletas correram')} as duas competições", 15)
+    deck.paragrafo(page, xCartao + 20, y + 6, X1 - xCartao - 40,
+                   f"{percentual(comum, b.est.atletas)}% dos atletas do {b.sigla} e "
+                   f"{percentual(comum, a.est.atletas)}% dos do {a.sigla}.", 12, CINZA)
+    deck.rodapeNumerado(page)
+
+
+def _calendarioAno(deck: _Deck, a: _Lado, b: _Lado) -> None:
+    page = deck.novoSlide(CLARO)
+    eventos = sorted(
+        ((e, lado) for lado in (a, b) for e in lado.est.etapas),
+        key=lambda par: (par[0].data, 0 if par[1] is a else 1, par[0].numero),
+    )
+    na, nb = len(a.est.etapas), len(b.est.etapas)
+    deck.cabecalho(page, f"Calendário {a.est.ano}",
+                   f"{na} {plural(na, a.t.sing, a.t.plur)} do {a.sigla} e {nb} {plural(nb, b.t.sing, b.t.plur)} do {b.sigla}")
+    linhas = [["Competição", "Evento", "Data", "Local", "Organização", "Árbitro"]] + [
+        [lado.sigla, f"{lado.t.sing.capitalize()} {e.numero}", formatarDataCurta(e.data), e.local, e.organizador,
+         e.arbitro or "-"]
+        for e, lado in eventos
+    ]
+    larguras = [w * 832 for w in (0.12, 0.13, 0.10, 0.25, 0.15, 0.25)]
+    altura = min(40.0, 320 / len(linhas))
+    _tabela(deck, page, 165, larguras, linhas, ["left"] * 6, tam=15, altura=altura)
+    for indice, (_, lado) in enumerate(eventos):
+        topo = 165 + altura * (indice + 1)
+        _retangulo(page, X0 - 8, topo + 3, X0 - 4, topo + altura - 3, lado.cor)
+    deck.rodapeNumerado(page)
+
+
+def _presenca(deck: _Deck, a: _Lado, b: _Lado) -> None:
+    page = deck.novoSlide(CLARO)
+    deck.cabecalho(page, "Atletas por etapa e percurso", "A presença nas duas competições, na mesma escala")
+    maior = max(e.inscritos for lado in (a, b) for e in lado.est.etapas) or 1
+    base, alturaMax = 430.0, 210.0
+    for lado, x0, x1 in _paineis(a, b):
+        est, n = lado.est, len(lado.est.etapas)
+        deck.texto(page, x0, x1, 168, f"{lado.sigla}: {n} {plural(n, lado.t.sing, lado.t.plur)}", 16, lado.cor,
+                   negrito=True)
+        deck.texto(page, x0, x1, 188, f"média de {formatarDecimal(est.mediaPorEtapa)} atletas por {lado.t.sing}", 12,
+                   CINZA)
+        grupos = [_Grupo(f"{e.numero}{lado.t.ord}", (e.inscritos, e.competiram)) for e in est.etapas]
+        escala, _ = _colunasAgrupadas(deck, page, grupos, (OURO, lado.cor), x0, x1, base, alturaMax,
+                                      valoresDentro=True, maximo=maior)
+        yMedia = base - float(est.mediaPorEtapa) * escala
+        _linha(page, x0, yMedia, x1, yMedia, ESCURO, 2.0, tracejada=True)
+    _legendaHorizontal(deck, page, X0, 488, [
+        (OURO, "Inscritos", False), (a.cor, f"Competiram no {a.sigla}", False),
+        (b.cor, f"Competiram no {b.sigla}", False), (ESCURO, "Média de quem competiu", True),
+    ])
+    deck.rodapeNumerado(page)
+
+
+def _agruparClubesComparados(
+    pares: Sequence[tuple[GrupoSexo, GrupoSexo]],
+) -> list[tuple[str, GrupoSexo, GrupoSexo]]:
+    """Cabe nas linhas do slide: os maiores clubes, "Outros N clubes" somados e "Sem clube" por último."""
+    reais = [p for p in pares if p[0].nome != SEM_CLUBE]
+    semClube = [p for p in pares if p[0].nome == SEM_CLUBE]
+    cabe = MAX_LINHAS_CLUBES_COMPARADOS - len(semClube)
+    corte = len(reais) if len(reais) <= cabe else cabe - 1
+    linhas = [(p[0].nome, p[0], p[1]) for p in reais[:corte]]
+    resto = reais[corte:]
+    if resto:
+        nome = f"Outros {len(resto)} clubes"
+        somas = tuple(
+            GrupoSexo(nome, sum(p[i].homens for p in resto), sum(p[i].damas for p in resto),
+                      sum(p[i].semSexo for p in resto))
+            for i in (0, 1)
+        )
+        linhas.append((nome, somas[0], somas[1]))
+    linhas.extend((SEM_CLUBE, p[0], p[1]) for p in semClube)
+    return linhas
+
+
+def _clubesLadoALado(deck: _Deck, a: _Lado, b: _Lado) -> None:
+    page = deck.novoSlide(CLARO)
+    liderA = next((c.nome for c in a.est.clubes if c.nome != SEM_CLUBE), None)
+    liderB = next((c.nome for c in b.est.clubes if c.nome != SEM_CLUBE), None)
+    if liderA and liderA == liderB:
+        titulo = f"{liderA} tem mais atletas nas duas competições"
+    elif liderA and liderB:
+        titulo = f"{liderA} lidera o {a.sigla} e {liderB} o {b.sigla}"
+    else:
+        titulo = "Atletas por clube nas duas competições"
+    deck.cabecalho(page, "Atletas por clube", titulo)
+
+    linhas = _agruparClubesComparados(clubesComparados(a.est, b.est))
+    wClube, wBarras, wNum = 190.0, 230.0, 68.0
+    xBarras, xNum = X0 + wClube, X0 + wClube + wBarras
+    altura = min(24.0, 300 / (len(linhas) + 3))
+    tam = min(13.0, altura * 0.58)
+    y = 150.0
+    _retangulo(page, X0, y, X1, y + 2 * altura, AREIA)
+    deck.texto(page, X0 + 8, xBarras, y + altura * 0.7, "Clube", tam, negrito=True)
+    for lado, inicio in ((a, xNum), (b, xNum + 3 * wNum)):
+        deck.texto(page, inicio, inicio + 3 * wNum, y + altura * 0.7, lado.sigla, tam, lado.cor, "center", negrito=True)
+        for indice, rotulo in enumerate(("Homens", "Damas", "Total")):
+            deck.texto(page, inicio + wNum * indice + 4, inicio + wNum * (indice + 1) - 8, y + altura * 1.7, rotulo,
+                       max(tam - 1, 8.0), ESCURO, "right", negrito=True)
+    # Chaves das barras no cabeçalho.
+    _retangulo(page, xBarras + 8, y + altura * 0.25, xBarras + 20, y + altura * 0.25 + 9, a.cor, 0.15)
+    deck.texto(page, xBarras + 26, xBarras + 90, y + altura * 0.7, a.sigla, tam - 1, ESCURO)
+    _retangulo(page, xBarras + 100, y + altura * 0.25, xBarras + 112, y + altura * 0.25 + 9, b.cor, 0.15)
+    deck.texto(page, xBarras + 118, xBarras + 190, y + altura * 0.7, b.sigla, tam - 1, ESCURO)
+    y += 2 * altura
+    _linha(page, X0, y, X1, y, LINHA, 0.8)
+
+    maiorTotal = max((g.total for _, ga, gb in linhas for g in (ga, gb)), default=1) or 1
+    escala = (wBarras - 24) / maiorTotal
+    for nome, ga, gb in linhas:
+        deck.texto(page, X0 + 8, xBarras - 4, y + altura * 0.68, nome, tam)
+        for indice, (grupo, lado) in enumerate(((ga, a), (gb, b))):
+            topo = y + altura * (0.16 + 0.36 * indice)
+            _retangulo(page, xBarras + 8, topo, xBarras + 8 + max(grupo.total * escala, 1.0 if grupo.total else 0.0),
+                       topo + altura * 0.30, lado.cor)
+        for grupo, inicio in ((ga, xNum), (gb, xNum + 3 * wNum)):
+            for indice, valor in enumerate((grupo.homens, grupo.damas, grupo.total)):
+                deck.texto(page, inicio + wNum * indice + 4, inicio + wNum * (indice + 1) - 8, y + altura * 0.68,
+                           formatarInteiro(valor) if valor else "-", tam, ESCURO, "right", negrito=indice == 2)
+        y += altura
+        _linha(page, X0, y, X1, y, LINHA, 0.8)
+    _retangulo(page, X0, y, X1, y + altura, AREIA)
+    deck.texto(page, X0 + 8, xBarras, y + altura * 0.68, "Total", tam, negrito=True)
+    for lado, inicio in ((a, xNum), (b, xNum + 3 * wNum)):
+        for indice, valor in enumerate((lado.est.homens, lado.est.damas, lado.est.atletas)):
+            deck.texto(page, inicio + wNum * indice + 4, inicio + wNum * (indice + 1) - 8, y + altura * 0.68,
+                       formatarInteiro(valor), tam, ESCURO, "right", negrito=True)
+    y += altura
+    semSexo = {lado.sigla: lado.est.semSexo for lado in (a, b) if lado.est.semSexo}
+    if semSexo:
+        detalhe = juntarLista([f"{n} no {sigla}" for sigla, n in semSexo.items()])
+        deck.texto(page, X0, X1, y + 16, f"Atletas sem sexo informado ({detalhe}) entram só no total.", 10, CINZA)
+    deck.rodapeNumerado(page)
+
+
+def _niveisLadoALado(deck: _Deck, a: _Lado, b: _Lado) -> None:
+    page = deck.novoSlide(CLARO)
+    nomes = [n for n in ORDEM_NIVEIS if any(g.nome == n for lado in (a, b) for g in lado.est.niveis)]
+    contagens = [{g.nome: g.total for g in lado.est.niveis} for lado in (a, b)]
+    maiorA = max(a.est.niveis, key=lambda g: g.total).nome
+    maiorB = max(b.est.niveis, key=lambda g: g.total).nome
+    titulo = (f"O nível {maiorA} é o maior nas duas competições" if maiorA == maiorB
+              else f"O nível {maiorA} lidera o {a.sigla} e o {maiorB} o {b.sigla}")
+    deck.cabecalho(page, "Atletas por nível de dificuldade", titulo)
+    grupos = [_Grupo(n, (percentual(contagens[0].get(n, 0), a.est.atletas),
+                         percentual(contagens[1].get(n, 0), b.est.atletas))) for n in nomes]
+    _colunasAgrupadas(deck, page, grupos, (a.cor, b.cor), X0, 620, 430, 230, valoresDentro=False, sufixo="%")
+    larguraGrupo = (620 - X0) / max(len(nomes), 1)
+    for indice, nome in enumerate(nomes):
+        deck.texto(page, X0 + larguraGrupo * indice, X0 + larguraGrupo * (indice + 1), 468,
+                   f"{contagens[0].get(nome, 0)} · {contagens[1].get(nome, 0)}", 12, CINZA, "center")
+    _legenda(deck, page, 660, 190, [(a.cor, a.sigla, False), (b.cor, b.sigla, False)])
+    nota = (f"Cada barra é a % dos atletas da competição ({a.sigla}: {formatarInteiro(a.est.atletas)}; "
+            f"{b.sigla}: {formatarInteiro(b.est.atletas)}). Sob cada nível, o número de atletas: "
+            f"{a.sigla} · {b.sigla}. Vale o nível da última categoria em que o atleta competiu.")
+    deck.paragrafo(page, 660, 260, 236, nota, 12, CINZA)
+    deck.rodapeNumerado(page)
+
+
+def _frequenciaLadoALado(deck: _Deck, a: _Lado, b: _Lado) -> None:
+    page = deck.novoSlide(CLARO)
+    deck.cabecalho(page, "Frequência", "Quantas etapas ou percursos cada atleta correu")
+    maior = max((percentual(q, lado.est.atletas) for lado in (a, b) for _, q in lado.est.frequencia), default=1) or 1
+    for lado, x0, x1 in _paineis(a, b):
+        est, t = lado.est, lado.t
+        n, todas = len(est.etapas), est.atletasTodasEtapas
+        artigo = "as" if t.ord == "ª" else "os"
+        deck.texto(page, x0, x1, 170, lado.sigla, 16, lado.cor, negrito=True)
+        deck.texto(page, x0, x1, 230, f"{percentual(todas, est.atletas)}%", 48, lado.cor, negrito=True)
+        deck.paragrafo(page, x0, 252, x1 - x0,
+                       f"dos atletas correram {artigo} {n} {plural(n, t.sing, t.plur)} "
+                       f"({formatarInteiro(todas)} de {formatarInteiro(est.atletas)})", 13)
+        linhas = list(reversed(est.frequencia))
+        altura = min(34.0, 190 / max(len(linhas), 1))
+        y = 322.0
+        for vezes, quantidade in linhas:
+            parte = percentual(quantidade, est.atletas)
+            deck.texto(page, x0, x0 + 86, y + 5, f"{vezes} {plural(vezes, t.sing, t.plur)}", 13, ESCURO, "right")
+            largura = 220 * parte / maior
+            _retangulo(page, x0 + 96, y - 10, x0 + 96 + largura, y + 10, lado.cor, 0.1)
+            deck.texto(page, x0 + 104 + largura, x1, y + 5, f"{parte}% ({formatarInteiro(quantidade)})", 13, ESCURO,
+                       negrito=True)
+            y += altura
+    deck.rodapeNumerado(page)
+
+
+def _renderizarComparativo(
+    deck: _Deck, edicoesCco: Sequence[EstatisticasEdicao], romanosCco: str, notasCco: Sequence[str],
+    extra: BlocoCompeticao,
+) -> None:
+    """CCO e a competição extra no mesmo slide onde o dado é comparável; o que é de cada uma vem em seguida."""
+    a = _Lado(replace(_termos("CCO"), rotular=True), edicoesCco[-1], COR_CCO, romanosCco)
+    b = _Lado(replace(_termos(extra.competicao), rotular=True), extra.edicoes[-1], COR_CCOS, extra.edicaoRomanos)
+    _panorama(deck, a, b)
+    _calendarioAno(deck, a, b)
+    _presenca(deck, a, b)
+    _clubesLadoALado(deck, a, b)
+    _niveisLadoALado(deck, a, b)
+    _frequenciaLadoALado(deck, a, b)
+    historicos = ((a, edicoesCco, notasCco), (b, extra.edicoes, extra.notasComparativo))
+    for lado, _, _ in historicos:
+        if lado.est.percursos:
+            _percursos(deck, lado.est, lado.t)
+    for lado, edicoes, notas in historicos:
+        if len(edicoes) >= 2:
+            _evolucao(deck, edicoes, notas, _prefixo(lado.t))
+    for lado, _, _ in historicos:
+        if lado.est.voluntarios:
+            _voluntarios(deck, lado.est, lado.t)
 
 
 def _encerramento(deck: _Deck, edicao: str, multiCompeticao: bool = False) -> None:
@@ -669,7 +954,11 @@ def gerarApresentacaoAnual(
     notasComparativo: Sequence[str] = (),
     blocosExtras: Sequence[BlocoCompeticao] = (),
 ) -> int:
-    """Gera o PDF da apresentação anual única (CCO e, quando houver, blocos extras como CCOS)."""
+    """Gera o PDF da apresentação anual única.
+
+    Só CCO: roteiro de uma competição. Com o CCOS (bloco extra com atletas): roteiro comparativo, com as duas
+    competições lado a lado onde o dado é comparável.
+    """
     import pymupdf as fitz
 
     if not edicoes:
@@ -677,10 +966,15 @@ def gerarApresentacaoAnual(
     atual = edicoes[-1]
     if not atual.etapas or not atual.atletas:
         raise ValueError(f"A edição de {atual.ano} não tem etapas com atletas que competiram.")
+    extras = [b for b in blocosExtras if b.edicoes and b.edicoes[-1].etapas and b.edicoes[-1].atletas]
+    if len(extras) > 1:
+        raise ValueError("A apresentação comparativa comporta o CCO e uma única competição extra (CCOS).")
 
     fontes = _obterMapaFontesPdf()
     doc = fitz.open()
-    deck = _Deck(doc, fontes["regular"], fontes["bold"], f"{edicaoRomanos} Campeonato Cearense de Orientação · {atual.ano}")
+    rodape = (f"{edicaoRomanos} CCO e {extras[0].edicaoRomanos} {extras[0].competicao} · {atual.ano}" if extras
+              else f"{edicaoRomanos} Campeonato Cearense de Orientação · {atual.ano}")
+    deck = _Deck(doc, fontes["regular"], fontes["bold"], rodape)
     if caminhoLogoFecori and os.path.isfile(caminhoLogoFecori):
         deck.logos["fecori"] = caminhoLogoFecori
     # Aplicada sobre a cor do cartão da capa: sem máscara de transparência, o visualizador do GitHub a desenha.
@@ -688,16 +982,18 @@ def gerarApresentacaoAnual(
     logo = carregarBytesLogoSemFundo(caminhoLogo, corFundo=corCartao)
     if logo:
         deck.logos["edicao"] = logo
+    logosExtras = [carregarBytesLogoSemFundo(b.caminhoLogo, corFundo=corCartao) for b in extras]
+    deck.logos["extras"] = [lg for lg in logosExtras if lg]
 
-    _capa(deck, atual.ano, edicaoRomanos, blocosExtras)
-    _renderizarBloco(deck, edicoes, edicaoRomanos, "CCO", notasComparativo)
-    for bloco in blocosExtras:
-        if not bloco.edicoes or not bloco.edicoes[-1].etapas or not bloco.edicoes[-1].atletas:
-            continue
-        _renderizarBloco(deck, bloco.edicoes, bloco.edicaoRomanos, bloco.competicao, bloco.notasComparativo)
-    _encerramento(deck, edicaoRomanos, multiCompeticao=bool(blocosExtras))
+    _capa(deck, atual.ano, edicaoRomanos, extras)
+    if extras:
+        _renderizarComparativo(deck, edicoes, edicaoRomanos, notasComparativo, extras[0])
+    else:
+        _renderizarBloco(deck, edicoes, edicaoRomanos, "CCO", notasComparativo)
+    _encerramento(deck, edicaoRomanos, multiCompeticao=bool(extras))
 
-    doc.set_metadata({"title": f"Estatísticas {atual.ano}", "subject": f"Estatísticas do {edicaoRomanos} CCO"})
+    assunto = f"Estatísticas do {edicaoRomanos} CCO" + (f" e do {extras[0].edicaoRomanos} {extras[0].competicao}" if extras else "")
+    doc.set_metadata({"title": f"Estatísticas {atual.ano}", "subject": assunto})
     os.makedirs(os.path.dirname(os.path.abspath(caminhoSaidaPdf)), exist_ok=True)
     doc.save(caminhoSaidaPdf, garbage=3, deflate=True)
     total = deck.paginas

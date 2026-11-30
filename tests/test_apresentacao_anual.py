@@ -18,7 +18,10 @@ from src.analises.estatisticasEdicao import (
     OUTROS,
     SEM_CLUBE,
     GrupoSexo,
+    atletasNasDuasCompeticoes,
     calcularEstatisticas,
+    clubesComparados,
+    compararCompeticoes,
     compararEdicoes,
     ehSemClube,
     nivelDaCategoria,
@@ -26,7 +29,9 @@ from src.analises.estatisticasEdicao import (
 )
 from src.relatorios.geradorApresentacao import (
     MAX_LINHAS_CLUBES,
+    MAX_LINHAS_CLUBES_COMPARADOS,
     BlocoCompeticao,
+    _agruparClubesComparados,
     _gruposClubes,
     formatarDataCurta,
     formatarDecimal,
@@ -132,6 +137,16 @@ class TestEstatisticas(unittest.TestCase):
                          ("2026-05-31", "Local 1", "COFORT", None))
         self.assertEqual(segunda.arbitro, "Árbitro X")
 
+    def test_arbitro_do_evento_vale_para_todos_os_percursos_sem_arbitro_proprio(self):
+        dados, voluntarios, *_ = dadosSinteticos()
+        voluntarios = {**voluntarios, "arbitros": [], "arbitroEvento": {"cbo": 7327, "nome": "Lucas Lima Correia"}}
+        est = calcularEstatisticas(2024, dados, voluntarios)
+        self.assertEqual([e.arbitro for e in est.etapas], ["Lucas Lima Correia"] * 2)
+        # O árbitro da etapa, quando há, prevalece sobre o do evento.
+        voluntarios["arbitros"] = [{"etapa": 2, "cbo": 700, "nome": "Árbitro X", "funcao": "arbitro"}]
+        est = calcularEstatisticas(2024, dados, voluntarios)
+        self.assertEqual([e.arbitro for e in est.etapas], ["Lucas Lima Correia", "Árbitro X"])
+
     def test_atletas_distintos_com_unificacao_de_cbo_e_sem_np_ou_cc(self):
         # 100, 200, 300 (inclui o provisório 990001) e os competidores 400 e 600; o 500 teve a inscrição cancelada.
         self.assertEqual(self.est.atletas, 5)
@@ -223,6 +238,67 @@ class TestFormatacao(unittest.TestCase):
         self.assertEqual(grupos[-1][0].nome, SEM_CLUBE)
 
 
+class TestComparacaoEntreCompeticoes(unittest.TestCase):
+    def setUp(self):
+        self.cco = estatisticasSinteticas(2024)
+        # CCOS sintético: só os atletas 100 e 400 (ambos do CCO) e um atleta que só correu o CCOS.
+        dados, *_ = dadosSinteticos()
+        dados["registrosEtapas"] = [
+            registro(1, 100, 1, 1, "H Adulto E"),
+            registro(1, 400, 1, 4, "HN1"),
+            registro(1, 800, 2, 3, "D Adulto N"),
+        ]
+        dados["etapas"] = [dados["etapas"][1]]
+        self.ccos = calcularEstatisticas(2024, dados)
+
+    def test_chaves_dos_atletas(self):
+        self.assertEqual(len(self.cco.chavesAtletas), self.cco.atletas)
+        self.assertEqual(300 in self.cco.chavesAtletas, True)   # CBO provisório unificado
+
+    def test_atletas_nas_duas_competicoes(self):
+        self.assertEqual(atletasNasDuasCompeticoes(self.cco, self.ccos), 2)
+        self.assertEqual(atletasNasDuasCompeticoes(self.ccos, self.cco), 2)
+
+    def test_percentual_de_damas_e_participacoes_por_atleta(self):
+        self.assertEqual((self.cco.homens, self.cco.damas, self.cco.percentualDamas), (3, 2, 40))
+        self.assertEqual(self.cco.participacoesPorAtleta, Decimal("1.4"))
+        self.assertEqual(self.ccos.percentualDamas, 33)
+        self.assertEqual(self.ccos.participacoesPorAtleta, Decimal("1.0"))
+
+    def test_indicadores_do_panorama_na_ordem_cco_ccos(self):
+        indicadores = {i.nome: i.valores for i in compararCompeticoes(self.cco, self.ccos)}
+        self.assertEqual(indicadores["Atletas que competiram"], (Decimal(5), Decimal(3)))
+        self.assertEqual(indicadores["Etapas ou percursos"], (Decimal(2), Decimal(1)))
+        self.assertEqual(indicadores["Damas (% dos atletas)"], (Decimal(40), Decimal(33)))
+        self.assertEqual(indicadores["Voluntários"][1], Decimal(0))
+
+    def test_clubes_lado_a_lado_com_zero_onde_nao_houve_atleta(self):
+        pares = {a.nome: (a.total, b.total) for a, b in clubesComparados(self.cco, self.ccos)}
+        self.assertEqual(pares["COFORT"], (2, 1))
+        self.assertEqual(pares["CODAC"], (1, 1))
+        self.assertEqual(pares[SEM_CLUBE], (1, 1))
+        ordem = [a.nome for a, _ in clubesComparados(self.cco, self.ccos)]
+        self.assertEqual(ordem[0], "COFORT")
+        self.assertEqual(ordem[-1], SEM_CLUBE)
+
+    def test_clube_so_de_uma_competicao_aparece_zerado_na_outra(self):
+        a = dataclasses.replace(self.cco, clubes=(GrupoSexo("AAA", 2, 0, 0),))
+        b = dataclasses.replace(self.ccos, clubes=(GrupoSexo("BBB", 0, 1, 0),))
+        pares = {x.nome: (x.total, y.total) for x, y in clubesComparados(a, b)}
+        self.assertEqual(pares, {"AAA": (2, 0), "BBB": (0, 1)})
+
+    def test_clubes_demais_viram_outros_e_sem_clube_fica_por_ultimo(self):
+        pares = tuple((GrupoSexo(f"C{i:02d}", 20 - i, 0, 0), GrupoSexo(f"C{i:02d}", 1, 0, 0)) for i in range(15))
+        pares += ((GrupoSexo(SEM_CLUBE, 4, 0, 0), GrupoSexo(SEM_CLUBE, 0, 0, 0)),)
+        linhas = _agruparClubesComparados(pares)
+        self.assertEqual(len(linhas), MAX_LINHAS_CLUBES_COMPARADOS)
+        self.assertEqual(linhas[-1][0], SEM_CLUBE)
+        nome, ga, gb = linhas[-2]
+        self.assertEqual(nome, "Outros 6 clubes")
+        self.assertEqual((ga.total, gb.total), (sum(20 - i for i in range(9, 15)), 6))
+        self.assertEqual(sum(g.total for _, g, _ in linhas), sum(g.total for g, _ in pares))
+
+
 class TestPdfApresentacao(unittest.TestCase):
     def _gerar(self, edicoes):
         with tempfile.TemporaryDirectory() as pasta:
@@ -253,25 +329,54 @@ class TestPdfApresentacao(unittest.TestCase):
         self.assertEqual(slides, 8)
         self.assertNotIn("Evolução".upper(), "\n".join(textos))
 
-    def test_apresentacao_unica_com_cco_e_ccos(self):
-        atual = estatisticasSinteticas(2024)
-        ccos = dataclasses.replace(atual, percursos=(), voluntarios=())
+    def _gerarComparativo(self, atual, ccos, extras=None):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = os.path.join(pasta, "apresentacao.pdf")
-            slides = gerarApresentacaoAnual(
-                [atual], "XVIII", caminho,
-                blocosExtras=[BlocoCompeticao("CCOS", "XII", [ccos])],
-            )
+            blocos = extras if extras is not None else [BlocoCompeticao("CCOS", "XII", [ccos])]
+            slides = gerarApresentacaoAnual([atual], "XVIII", caminho, blocosExtras=blocos)
             with fitz.open(caminho) as doc:
                 textos = [pagina.get_text().replace("\xa0", " ") for pagina in doc]
-        self.assertEqual(slides, 16)   # capa + 8 CCO + 6 CCOS + encerramento
+        return slides, textos
+
+    def test_apresentacao_comparativa_com_cco_e_ccos(self):
+        atual = estatisticasSinteticas(2024)
+        ccos = dataclasses.replace(atual, percursos=(), voluntarios=())
+        slides, textos = self._gerarComparativo(atual, ccos)
+        # capa, 6 slides comparativos, percursos e voluntários do CCO e encerramento
+        self.assertEqual((slides, len(textos)), (10, 10))
         capa = " ".join(textos[0].split())
         self.assertIn("XVIII Campeonato Cearense de Orientação", capa)
         self.assertIn("XII Campeonato Cearense de Orientação Sprint", capa)
         tudo = "\n".join(textos)
-        self.assertIn("XII CCOS EM NÚMEROS", tudo)
-        self.assertIn("CCOS: ATLETAS POR PERCURSO", tudo)
+        # Os títulos pequenos (eyebrow) saem em maiúsculas.
+        for trecho in ("PANORAMA 2024", "CCO e CCOS em números", "Participações por atleta", "Damas (% dos atletas)",
+                       "CALENDÁRIO 2024", "Competição", "A presença nas duas competições, na mesma escala",
+                       "Competiram no CCOS", "ATLETAS POR CLUBE", "ATLETAS POR NÍVEL DE DIFICULDADE",
+                       "FREQUÊNCIA", "CCO: OS PERCURSOS", "CCO: A EQUIPE DE VOLUNTÁRIOS"):
+            self.assertIn(trecho, tudo, trecho)
+        self.assertNotIn("CCOS: OS PERCURSOS", tudo)
         self.assertIn("das competições cearenses", textos[-1])
+
+    def test_comparativo_traz_percursos_e_voluntarios_das_duas(self):
+        atual = estatisticasSinteticas(2024)
+        _, textos = self._gerarComparativo(atual, dataclasses.replace(atual))
+        tudo = "\n".join(textos)
+        self.assertEqual(len(textos), 12)
+        self.assertIn("CCOS: OS PERCURSOS", tudo)
+        self.assertIn("CCOS: A EQUIPE DE VOLUNTÁRIOS", tudo)
+
+    def test_comparativo_recusa_mais_de_uma_competicao_extra(self):
+        atual = estatisticasSinteticas(2024)
+        extras = [BlocoCompeticao("CCOS", "XII", [atual]), BlocoCompeticao("CCOX", "I", [atual])]
+        with self.assertRaises(ValueError):
+            self._gerarComparativo(atual, atual, extras)
+
+    def test_extra_sem_atletas_mantem_o_roteiro_de_uma_competicao(self):
+        atual = estatisticasSinteticas(2026)
+        vazio = dataclasses.replace(atual, etapas=(), atletas=0)
+        slides, textos = self._gerarComparativo(atual, vazio)
+        self.assertEqual(slides, 10)   # sem evolução: uma só edição
+        self.assertNotIn("PANORAMA", "\n".join(textos))
 
     def test_recusa_edicao_sem_atletas(self):
         dados = dadosSinteticos()[0]
