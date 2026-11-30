@@ -6,15 +6,23 @@ from typing import Any
 # Número isolado de até 9 dígitos: evita converter sequências enormes e ignora texto colado (ex.: "1ª").
 _NUMERO = re.compile(r"(?<!\d)(\d{1,9})(?!\d)")
 
+# Árbitro único do evento (CCOS), registrado fora da tabela:
+# `> **Árbitro do evento:** 7327 — Lucas Lima Correia (QA/FECORI 67), COqueiro. Texto livre.`
+_ARBITRO_EVENTO = re.compile(
+    r"^>\s*\*\*\s*[ÁáAa]rbitro do evento:?\s*\*\*:?\s*(\d{1,9})\s*[—–-]\s*([^(,.]+?)\s*(?:\(([^)]*)\))?\s*(?:,\s*([^.]+?))?\s*(?:\.|$)"
+)
+
 
 def lerVoluntariosMarkdown(textoMd: str) -> dict[str, Any]:
     """Lê as tabelas Markdown de voluntários/convocados, penalidades do Art. 23, unificações de CBO e ajustes oficiais.
 
     Espera tabelas com colunas `| Etapa | CBO | Voluntário / Convocado |` (ex.: `1ª | 10641 | Nome`)
-    ou `| CBO Provisório | CBO Oficial | Atleta | Clube Oficial |` na seção de unificação.
+    ou `| CBO Provisório | CBO Oficial | Atleta | Clube Oficial |` na seção de unificação. O árbitro único do evento
+    (CCOS), fora da tabela, vem em `arbitroEvento` (None se ausente) e não entra em `voluntarios` nem em `arbitros`.
     """
     voluntarios: list[dict[str, Any]] = []
     arbitros: list[dict[str, Any]] = []
+    arbitroEvento: dict[str, Any] | None = None
     penalidadesArt23: list[dict[str, Any]] = []
     unificacoesCbo: list[dict[str, Any]] = []
     ajustesOficiais: list[dict[str, Any]] = []
@@ -42,6 +50,16 @@ def lerVoluntariosMarkdown(textoMd: str) -> dict[str, Any]:
                 secaoAtual = "voluntarios"
             continue
 
+        if linhaLimpa.startswith(">") and arbitroEvento is None:
+            mEvento = _ARBITRO_EVENTO.match(linhaLimpa)
+            if mEvento:
+                arbitroEvento = {"cbo": int(mEvento.group(1)), "nome": mEvento.group(2).strip(), "funcao": "arbitro"}
+                mQaEvento = re.search(r"QA/FECORI\s*(\d{1,9})", mEvento.group(3) or "")
+                if mQaEvento:
+                    arbitroEvento["qaFecori"] = int(mQaEvento.group(1))
+                if mEvento.group(4):
+                    arbitroEvento["clubeSigla"] = mEvento.group(4).strip()
+            continue
         if not linhaLimpa.startswith("|"):
             continue
         if re.match(r"^\|[\s:|-]+\|?$", linhaLimpa):
@@ -137,6 +155,7 @@ def lerVoluntariosMarkdown(textoMd: str) -> dict[str, Any]:
     return {
         "voluntarios": voluntarios,
         "arbitros": arbitros,
+        "arbitroEvento": arbitroEvento,
         "penalidadesArt23": penalidadesArt23,
         "unificacoesCbo": unificacoesCbo,
         "ajustesOficiais": ajustesOficiais,
