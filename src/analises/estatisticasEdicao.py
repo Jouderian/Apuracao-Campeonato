@@ -5,6 +5,7 @@ Funções puras sobre os JSON higienizados (`carregarDadosDoAno`, percursos, par
 lido. O resultado é informativo: não altera pontuação, descarte, desempate nem clubes.
 """
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -59,7 +60,8 @@ class PercursosEtapa:
 @dataclass(frozen=True)
 class VoluntariosEtapa:
     numero: int
-    nomes: tuple[str, ...]
+    nomes: tuple[str, ...]   # em ordem alfabética, sem distinguir maiúsculas nem acentos
+    emVariasEtapas: frozenset[str] = frozenset()   # os nomes desta etapa cuja pessoa atuou em mais de uma etapa
 
 
 @dataclass(frozen=True)
@@ -148,6 +150,12 @@ def nivelDaCategoria(categoria: str) -> str:
     return LETRA_NIVEL[letra.group(1)] if letra else OUTROS
 
 
+def chaveAlfabetica(nome: str) -> str:
+    """Chave de ordem alfabética em pt-BR: sem acentos e sem diferença entre maiúsculas e minúsculas."""
+    decomposto = unicodedata.normalize("NFD", nome)
+    return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold()
+
+
 def ehSemClube(sigla: str | None) -> bool:
     """Inscrição avulsa (`INDIV`, `Individual`, `INDIVIDUAL`) ou sem sigla."""
     return not sigla or sigla.strip().upper().startswith("INDIV")
@@ -199,6 +207,18 @@ def _resumirPercursos(
             postos = len(codigos) or None
         resumo.append(PercursosEtapa(etapa, len(lista), sum(distancias), max(distancias), postos))
     return tuple(resumo)
+
+
+def _voluntariosDaEtapa(
+    numero: int, convocados: Sequence[tuple[str, int]], etapasDoVoluntario: dict[int, set[int]]
+) -> VoluntariosEtapa:
+    """Nomes da etapa em ordem alfabética; quem atuou em mais de uma etapa vai também em `emVariasEtapas`."""
+    ordenados = sorted(convocados, key=lambda c: (chaveAlfabetica(c[0]), c[0]))
+    return VoluntariosEtapa(
+        numero,
+        tuple(nome for nome, _ in ordenados),
+        frozenset(nome for nome, cbo in ordenados if len(etapasDoVoluntario[cbo]) > 1),
+    )
 
 
 def calcularEstatisticas(
@@ -261,11 +281,13 @@ def calcularEstatisticas(
     perfis = dadosHelga.get("perfisAtletas", {})
     # O leitor do Markdown também lista os árbitros convocados como voluntários; aqui entram só os voluntários.
     convocados = [v for v in voluntarios.get("voluntarios", []) if v.get("funcao", "voluntario") == "voluntario"]
-    nomesPorEtapa: dict[int, list[str]] = {}
+    nomesPorEtapa: dict[int, list[tuple[str, int]]] = {}
+    etapasDoVoluntario: dict[int, set[int]] = {}
     cbosVoluntarios: dict[int, str] = {}
     for v in convocados:
-        nomesPorEtapa.setdefault(v["etapa"], []).append(v["nome"])
         cbo = unificacoes.get(v["cbo"], v["cbo"])
+        nomesPorEtapa.setdefault(v["etapa"], []).append((v["nome"], cbo))
+        etapasDoVoluntario.setdefault(cbo, set()).add(v["etapa"])
         perfil = perfis.get(str(cbo)) or perfis.get(str(v["cbo"])) or {}
         cbosVoluntarios[cbo] = SEM_CLUBE if ehSemClube(perfil.get("clubeSigla")) else perfil["clubeSigla"]
     porClube: dict[str, int] = {}
@@ -284,7 +306,7 @@ def calcularEstatisticas(
         niveis=niveis,
         frequencia=frequencia,
         percursos=_resumirPercursos(percursos, parciais, etapaPorCompeticao),
-        voluntarios=tuple(VoluntariosEtapa(n, tuple(nomesPorEtapa[n])) for n in sorted(nomesPorEtapa)),
+        voluntarios=tuple(_voluntariosDaEtapa(n, nomesPorEtapa[n], etapasDoVoluntario) for n in sorted(nomesPorEtapa)),
         totalVoluntarios=len(cbosVoluntarios),
         voluntariosPorClube=tuple(sorted(porClube.items(), key=lambda item: (-item[1], item[0].upper()))),
         chavesAtletas=frozenset(ultimo),

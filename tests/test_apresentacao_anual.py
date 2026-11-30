@@ -18,8 +18,10 @@ from src.analises.estatisticasEdicao import (
     OUTROS,
     SEM_CLUBE,
     GrupoSexo,
+    VoluntariosEtapa,
     atletasNasDuasCompeticoes,
     calcularEstatisticas,
+    chaveAlfabetica,
     clubesComparados,
     compararCompeticoes,
     compararEdicoes,
@@ -197,6 +199,30 @@ class TestEstatisticas(unittest.TestCase):
         self.assertEqual((self.est.totalVoluntarios, self.est.convocacoes), (2, 2))
         self.assertEqual(self.est.voluntariosPorClube, (("COFORT", 2),))
 
+    def test_voluntarios_em_ordem_alfabetica_e_marca_de_quem_atuou_em_varias_etapas(self):
+        dados, *_ = dadosSinteticos()
+        voluntarios = {
+            "voluntarios": [
+                {"etapa": 1, "cbo": 11, "nome": "Zélia", "funcao": "voluntario"},
+                {"etapa": 1, "cbo": 12, "nome": "Áida", "funcao": "voluntario"},
+                {"etapa": 1, "cbo": 13, "nome": "beto", "funcao": "voluntario"},
+                {"etapa": 2, "cbo": 990009, "nome": "Beto Silva", "funcao": "voluntario"},   # CBO provisório do 13
+                {"etapa": 2, "cbo": 14, "nome": "Carla", "funcao": "voluntario"},
+            ],
+            "unificacoesCbo": [{"cboProvisorio": 990009, "cboOficial": 13, "nome": "Beto Silva"}],
+        }
+        est = calcularEstatisticas(2026, dados, voluntarios)
+        primeira, segunda = est.voluntarios
+        self.assertEqual(primeira.nomes, ("Áida", "beto", "Zélia"))
+        self.assertEqual(primeira.emVariasEtapas, frozenset({"beto"}))
+        self.assertEqual(segunda.nomes, ("Beto Silva", "Carla"))
+        self.assertEqual(segunda.emVariasEtapas, frozenset({"Beto Silva"}))
+        self.assertEqual(est.totalVoluntarios, 4)   # a mesma pessoa conta uma vez
+
+    def test_chave_alfabetica_ignora_acento_e_caixa(self):
+        nomes = ["Zélia", "áida", "Ângela", "Beto", "ana"]
+        self.assertEqual(sorted(nomes, key=chaveAlfabetica), ["áida", "ana", "Ângela", "Beto", "Zélia"])
+
 
 class TestComparativo(unittest.TestCase):
     def test_indicadores_em_ordem_dos_anos(self):
@@ -314,7 +340,7 @@ class TestPdfApresentacao(unittest.TestCase):
         atual = estatisticasSinteticas(2026)
         slides, textos, tamanho = self._gerar([dataclasses.replace(atual, ano=2025), atual])
         self.assertEqual((slides, len(textos)), (11, 11))
-        self.assertEqual(tamanho, (960.0, 540.0))
+        self.assertEqual(tamanho, (1920.0, 1080.0))
         self.assertIn("Estatísticas 2026", textos[0])
         self.assertIn("XX Campeonato Cearense de Orientação", textos[0])
         self.assertNotIn("ENCONTRO", textos[0].upper())
@@ -322,6 +348,28 @@ class TestPdfApresentacao(unittest.TestCase):
         for trecho in ("Média de quem competiu", "Homens", "Damas", "Alfa", "Acompanhadas",
                        "2026 x 2025", "Nota de fonte.", "Atleta 300", "Muito obrigado!"):
             self.assertIn(trecho, tudo)
+
+    def test_voluntarios_de_varias_etapas_em_negrito(self):
+        atual = estatisticasSinteticas(2026)
+        voluntarios = (
+            VoluntariosEtapa(1, ("Ana Lima", "Beto Souza"), frozenset({"Beto Souza"})),
+            VoluntariosEtapa(2, ("Beto Souza", "Carla Dias"), frozenset({"Beto Souza"})),
+        )
+        est = dataclasses.replace(atual, voluntarios=voluntarios, totalVoluntarios=3)
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "apresentacao.pdf")
+            gerarApresentacaoAnual([est], "XX", caminho)
+            with fitz.open(caminho) as doc:
+                spans = [sp for pagina in doc for bloco in pagina.get_text("dict")["blocks"]
+                         for linha in bloco.get("lines", []) for sp in linha["spans"]]
+                texto = "\n".join(pagina.get_text() for pagina in doc).replace("\xa0", " ")
+        negrito = {sp["text"].replace("\xa0", " ").strip(" ,") for sp in spans if sp["flags"] & 16}
+        normal = {sp["text"].replace("\xa0", " ").strip(" ,") for sp in spans if not sp["flags"] & 16}
+        self.assertIn("Beto Souza", negrito)
+        self.assertNotIn("Beto Souza", normal)
+        self.assertTrue({"Ana Lima", "Carla Dias"} <= normal)
+        self.assertNotIn("Ana Lima", negrito)
+        self.assertIn("Em negrito, quem atuou em mais de uma etapa.", texto)
 
     def test_sem_slides_opcionais(self):
         est = calcularEstatisticas(2026, dadosSinteticos()[0])
