@@ -32,7 +32,9 @@ def _cor(hexa: str) -> Cor:
     return (int(hexa[0:2], 16) / 255, int(hexa[2:4], 16) / 255, int(hexa[4:6], 16) / 255)
 
 
+# O desenho usa uma grade de 960 x 540; o PDF sai em 1920 x 1080 (16:9 em Full HD), ampliado sem perda (vetorial).
 LARGURA, ALTURA = 960.0, 540.0
+LARGURA_SAIDA, ALTURA_SAIDA = 1920.0, 1080.0
 X0, X1 = 64.0, 896.0
 Y_EYEBROW, Y_TITULO, Y_RODAPE = 84.0, 124.0, 512.0
 
@@ -598,6 +600,36 @@ def _evolucao(deck: _Deck, edicoes: Sequence[EstatisticasEdicao], notas: Sequenc
     deck.rodapeNumerado(page)
 
 
+Trecho = tuple[str, bool, float]   # texto, negrito, largura em pt
+
+
+def _quebrarNomes(
+    deck: _Deck, nomes: Sequence[str], emDestaque: frozenset[str], tam: float, largura: float,
+) -> list[list[Trecho]]:
+    """Linhas de nomes separados por vírgula; a quebra cai entre nomes e os de `emDestaque` saem em negrito.
+
+    Cada nome é um trecho com o peso próprio; a vírgula (e o espaço) que o segue é um trecho à parte, sempre normal.
+    """
+    def medir(texto: str, negrito: bool) -> float:
+        return float((deck.negrito if negrito else deck.regular)[2].text_length(texto, fontsize=tam))
+
+    linhas: list[list[Trecho]] = [[]]
+    usado = 0.0
+    for indice, nome in enumerate(nomes):
+        negrito = nome in emDestaque
+        separador = ", " if indice < len(nomes) - 1 else ""
+        larguraNome, larguraSeparador = medir(nome, negrito), medir(separador, False)
+        if linhas[-1] and usado + larguraNome + medir(separador.rstrip(), False) > largura:
+            linhas[-1][-1] = (linhas[-1][-1][0].rstrip(), False, medir(linhas[-1][-1][0].rstrip(), False))
+            linhas.append([])
+            usado = 0.0
+        linhas[-1].append((nome, negrito, larguraNome))
+        if separador:
+            linhas[-1].append((separador, False, larguraSeparador))
+        usado += larguraNome + larguraSeparador
+    return linhas
+
+
 def _voluntarios(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     page = deck.novoSlide(CLARO)
     prefixo = _prefixo(t)
@@ -608,9 +640,13 @@ def _voluntarios(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
     resumo = (f"{est.totalVoluntarios} voluntários em {est.convocacoes} convocações, "
               f"de {k} {plural(k, 'clube', 'clubes')}: {porClube}.")
     y = deck.paragrafo(page, X0, 165, 832, resumo, 15)
+    if any(v.emVariasEtapas for v in est.voluntarios):
+        feminino = "a" if t.ord == "ª" else ""
+        y = deck.paragrafo(page, X0, y + 2, 832,
+                           f"Em negrito, quem atuou em mais de um{feminino} {t.sing}.", 11, CINZA)
     larguraNomes = 832 * 0.9 - 16
     for tam in (12.0, 11.0, 10.0, 9.0, 8.0):
-        blocos = [deck.quebrar(", ".join(v.nomes), tam, larguraNomes) for v in est.voluntarios]
+        blocos = [_quebrarNomes(deck, v.nomes, v.emVariasEtapas, tam, larguraNomes) for v in est.voluntarios]
         alturaTotal = 26 + sum(len(b) * tam * 1.3 + 12 for b in blocos)
         if y + alturaTotal <= 490:
             break
@@ -625,7 +661,10 @@ def _voluntarios(deck: _Deck, est: EstatisticasEdicao, t: _Termos) -> None:
         deck.texto(page, X0 + 8, X0 + 832 * 0.1, y + 6 + tam, f"{voluntarios.numero}{t.ord}", tam)
         linhaY = y + 6 + tam
         for linha in bloco:
-            deck.texto(page, X0 + 832 * 0.1, X1 - 8, linhaY, linha, tam)
+            x = X0 + 832 * 0.1
+            for trecho, negrito, largura in linha:
+                deck.texto(page, x, x + largura + 1, linhaY, trecho, tam, negrito=negrito)
+                x += largura
             linhaY += tam * 1.3
         y += altura
         _linha(page, X0, y, X1, y, LINHA, 0.8)
@@ -993,9 +1032,22 @@ def gerarApresentacaoAnual(
     _encerramento(deck, edicaoRomanos, multiCompeticao=bool(extras))
 
     assunto = f"Estatísticas do {edicaoRomanos} CCO" + (f" e do {extras[0].edicaoRomanos} {extras[0].competicao}" if extras else "")
-    doc.set_metadata({"title": f"Estatísticas {atual.ano}", "subject": assunto})
-    os.makedirs(os.path.dirname(os.path.abspath(caminhoSaidaPdf)), exist_ok=True)
-    doc.save(caminhoSaidaPdf, garbage=3, deflate=True)
     total = deck.paginas
+    final = _ampliarParaSaida(doc)
     doc.close()
+    final.set_metadata({"title": f"Estatísticas {atual.ano}", "subject": assunto})
+    os.makedirs(os.path.dirname(os.path.abspath(caminhoSaidaPdf)), exist_ok=True)
+    final.save(caminhoSaidaPdf, garbage=3, deflate=True)
+    final.close()
     return total
+
+
+def _ampliarParaSaida(doc: Any) -> Any:
+    """Documento novo com cada slide da grade de desenho ampliado para `LARGURA_SAIDA` x `ALTURA_SAIDA` (vetorial)."""
+    import pymupdf as fitz
+
+    saida = fitz.open()
+    for numero in range(doc.page_count):
+        pagina = saida.new_page(width=LARGURA_SAIDA, height=ALTURA_SAIDA)
+        pagina.show_pdf_page(pagina.rect, doc, numero)
+    return saida
