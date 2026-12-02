@@ -66,6 +66,23 @@ def nomeArquivoPlanilhaApuracao(competicao: str = "CCO") -> str:
     return f"apuracaoCampeonato{normalizarCompeticao(competicao)}.xlsx"
 
 
+def nomeArquivoEnquadramentoCBO(competicao: str = "CCO") -> str:
+    """Retorna o nome do Markdown de enquadramento etário CBO da competição."""
+    return f"enquadramentoCBO{normalizarCompeticao(competicao)}.md"
+
+
+def nomeArquivoPlanilhaRankingCBO(competicao: str = "CCO") -> str:
+    """Retorna o nome da planilha Excel de envio ao Ranking Nacional CBO."""
+    sigla = normalizarCompeticao(competicao)
+    return "resultadosRankingCBO.xlsx" if sigla == "CCO" else f"resultadosRankingCBO{sigla}.xlsx"
+
+
+def nomeArquivoResumoRankingCBO(competicao: str = "CCO") -> str:
+    """Retorna o nome do resumo Markdown do Ranking Nacional CBO."""
+    sigla = normalizarCompeticao(competicao)
+    return "resultadosRankingCBO.md" if sigla == "CCO" else f"resultadosRankingCBO{sigla}.md"
+
+
 def extrairCompeticaoDoArquivoExtraido(nomeArquivo: str) -> str | None:
     """Extrai `CCO` ou `CCOS` do nome de um JSON extraído; `None` se fora do padrão."""
     correspondencia = PADRAO_ARQUIVO_EXTRAIDO.match(nomeArquivo)

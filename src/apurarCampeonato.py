@@ -58,8 +58,8 @@ def localizarLogoEdicao(ano: int, competicao: str) -> str | None:
 
 
 def localizarLogoFecori() -> str | None:
-    """Localiza a logo da FECORI em Dados/ (usada nos PDFs finais)."""
-    caminho = os.path.join(RAIZ, "Dados", "logoFECORI.png")
+    """Localiza a logo da FECORI em Dados/brasoes/ (usada nos PDFs finais e na apresentação)."""
+    caminho = os.path.join(RAIZ, "Dados", "brasoes", "FECORI.png")
     return caminho if os.path.isfile(caminho) else None
 
 

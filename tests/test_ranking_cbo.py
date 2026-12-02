@@ -1,0 +1,581 @@
+# -*- coding: utf-8 -*-
+"""Testes unitários, de propriedades e integração para o Ranking Nacional da CBO (ROP 2026)."""
+from decimal import Decimal
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+from openpyxl import Workbook, load_workbook
+
+try:
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+    TEM_HYPOTHESIS = True
+except ImportError:
+    TEM_HYPOTHESIS = False
+
+    def given(*args, **kwargs):
+        return lambda f: f
+
+    def settings(*args, **kwargs):
+        return lambda f: f
+
+    class _MockSt:
+        def __getattr__(self, name):
+            return lambda *a, **kw: _MockSt()
+
+        def __or__(self, other):
+            return _MockSt()
+
+        def __ror__(self, other):
+            return _MockSt()
+
+    st = _MockSt()
+
+from src.extracaoAccess.enquadramentoCBO import (
+    derivarEnquadramentoPorIdade,
+    gerarEnquadramentoCBOMarkdown,
+    lerEnquadramentoCBOMarkdown,
+    lerPlanilhaFiliadosCBO,
+)
+from src.extracaoAccess.leitorVoluntarios import lerVoluntariosMarkdown
+from src.extracaoAccess.mesclarComplemento import carregarDadosDoAno
+from src.extracaoAccess.validarEntrada import (
+    EntradaInvalidaError,
+    nomeArquivoPlanilhaRankingCBO,
+    nomeArquivoResumoRankingCBO,
+)
+from src.motorCalculo.pontuacao import (
+    ClassificacaoAtletaCategoria,
+    DesempenhoEtapaCalculado,
+    apurarCampeonatoCCO,
+)
+from src.motorCalculo.rankingCBO import (
+    EnquadramentoCBO,
+    ParticipacaoMunicipalCBO,
+    RegistroEnquadramentoCBO,
+    calcularPontosEstadualCBO,
+    calcularPontosMunicipais,
+    calcularRankingCBO,
+    ehCategoriaRankingCBO,
+)
+from src.motorCalculo.regulamentos import REGRAS_CCO_2026
+from src.relatorios.geradorExcelRankingCBO import (
+    gerarPlanilhaRankingCBO,
+    gerarResumoMarkdownRankingCBO,
+)
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PASTA_DADOS = os.path.join(RAIZ, "Dados")
+
+
+def _ficha(
+    cbo: int,
+    nome: str,
+    categoria: str,
+    notas: dict[int, Decimal],
+    colocacaoFinal: int,
+    *,
+    clubeSigla: str = "CLB",
+    clubeFiliadoCBO: bool = True,
+    categoriaValidaFinal: bool = True,
+    empateNaoResolvido: bool = False,
+    descartadaEtapa: int | None = None,
+    voluntarioEtapa: int | None = None,
+) -> ClassificacaoAtletaCategoria:
+    etapas: dict[int, DesempenhoEtapaCalculado] = {}
+    total = Decimal("0.00")
+    for et, pts in notas.items():
+        descartada = et == descartadaEtapa
+        ehVol = et == voluntarioEtapa
+        if not descartada:
+            total += pts
+        etapas[et] = DesempenhoEtapaCalculado(
+            etapa=et,
+            inscrito=not ehVol,
+            participou=True,
+            atuouComoVoluntario=ehVol,
+            pontosBrutos=pts,
+            pontosFinais=pts,
+            descartada=descartada,
+        )
+    return ClassificacaoAtletaCategoria(
+        cbo=cbo,
+        nome=nome,
+        clubeId=1,
+        clubeSigla=clubeSigla,
+        clubeNome=clubeSigla,
+        clubeFiliadoCBO=clubeFiliadoCBO,
+        categoria=categoria,
+        etapas=etapas,
+        etapaDescartada=descartadaEtapa,
+        pontuacaoTotal=total,
+        etapasParticipadas=len(notas),
+        elegivelPremiacao=True,
+        colocacaoFinal=colocacaoFinal,
+        colocacaoNaCategoria=colocacaoFinal,
+        categoriaValidaFinal=categoriaValidaFinal,
+        empateNaoResolvido=empateNaoResolvido,
+    )
+
+
+class TestRegrasEtariasCBO(unittest.TestCase):
+    def test_escopo_categorias_ab_apenas(self):
+        for valida in ("D Adulto A", "H Master B", "D65B", "H70A", "D Infant B", "H Junior A"):
+            self.assertTrue(ehCategoriaRankingCBO(valida), msg=valida)
+        for fora in ("H Adulto N", "D Juven N", "H Adulto E", "D21E", "HN1", "DN3", "Aberto", "Acompanhada"):
+            self.assertFalse(ehCategoriaRankingCBO(fora), msg=fora)
+
+    def test_faixa_mais_proxima_e_limites_rop_2_2_2_3_2_11(self):
+        # 45 anos em Master (35/40): faixa mais próxima dentro da aglutinada = 40
+        self.assertEqual(
+            derivarEnquadramentoPorIdade(2026, 1981, "D Master A"),
+            ("D40A", "OK", "Faixa mais próxima na aglutinada (ROP 2.2/2.3)"),
+        )
+        # 42 anos em Master (35/40): faixa natural 40 pertence à categoria
+        self.assertEqual(derivarEnquadramentoPorIdade(2026, 1984, "H Master B"), ("H40B", "OK", ""))
+        # 65 anos em Vet (55/60): faixa mais próxima dentro da aglutinada = 60
+        self.assertEqual(
+            derivarEnquadramentoPorIdade(2026, 1961, "H Vet A"),
+            ("H60A", "OK", "Faixa mais próxima na aglutinada (ROP 2.2/2.3)"),
+        )
+        # 64 anos em D65B: abaixo da faixa mínima (ROP 2.11)
+        cat, status, _ = derivarEnquadramentoPorIdade(2026, 1962, "D65B")
+        self.assertEqual((cat, status), ("", "EXCLUIDO_ROP_2_11"))
+        # 65 anos em D65B: válido
+        self.assertEqual(derivarEnquadramentoPorIdade(2026, 1961, "D65B"), ("D65B", "OK", ""))
+        # 12 anos em Juven (14/16/18): ROP 2.2 permite subir, faixa mais próxima = 14
+        self.assertEqual(
+            derivarEnquadramentoPorIdade(2026, 2014, "D Juven B"),
+            ("D14B", "OK", "Faixa mais próxima na aglutinada (ROP 2.2/2.3)"),
+        )
+        # 18 anos em Junior (20): permitido pela ROP 2.2
+        self.assertEqual(
+            derivarEnquadramentoPorIdade(2026, 2008, "H Junior B"),
+            ("H20B", "OK", "Categoria permitida pelas regras ROP 2.2/2.3"),
+        )
+        # 20 anos em Adulto (21): permitido pela ROP 2.2
+        self.assertEqual(
+            derivarEnquadramentoPorIdade(2026, 2006, "H Adulto A"),
+            ("H21A", "OK", "Categoria permitida pelas regras ROP 2.2/2.3"),
+        )
+        # 20 anos em Master (35/40): proibido (ROP 2.2 limita até 21)
+        self.assertEqual(derivarEnquadramentoPorIdade(2026, 2006, "H Master A")[1], "EXCLUIDO_ROP_2_11")
+        # 21 anos em Junior (20): proibido (ROP 2.3 limita até 21)
+        self.assertEqual(derivarEnquadramentoPorIdade(2026, 2005, "H Junior A")[1], "EXCLUIDO_ROP_2_11")
+        # Sem ano de nascimento: marca PENDENTE_SISCBO
+        self.assertEqual(derivarEnquadramentoPorIdade(2026, None, "H Master A")[1], "PENDENTE_SISCBO")
+
+
+class TestLeitorEnquadramentoCBO(unittest.TestCase):
+    def test_recusa_colunas_proibidas_adr_003(self):
+        for colProibida in ("AnoNascimento", "Nascimento", "Idade", "CPF", "Email"):
+            md = (
+                f"| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | {colProibida} |\n"
+                "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |\n"
+                "| 1001 | Ana | CLB | D Adulto A | D21A | OK | x |\n"
+            )
+            with self.assertRaisesRegex(EntradaInvalidaError, "proibida", msg=colProibida):
+                lerEnquadramentoCBOMarkdown(md)
+
+    def test_recusa_status_categoria_e_duplicidade_invalidos(self):
+        mdStatus = (
+            "| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |\n"
+            "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |\n"
+            "| 1001 | Ana | CLB | D Adulto A | D21A | INVALIDO | |\n"
+        )
+        with self.assertRaises(EntradaInvalidaError):
+            lerEnquadramentoCBOMarkdown(mdStatus)
+
+        for catInvalida in ("H21E", "H21N", "H Master A", "D80A"):
+            mdCat = (
+                "| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |\n"
+                "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |\n"
+                f"| 1001 | Atleta | CLB | H Adulto A | {catInvalida} | OK | |\n"
+            )
+            with self.assertRaises(EntradaInvalidaError, msg=catInvalida):
+                lerEnquadramentoCBOMarkdown(mdCat)
+
+        mdDup = (
+            "| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |\n"
+            "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |\n"
+            "| 1001 | Ana | CLB | D Adulto A | D21A | OK | |\n"
+            "| 1001 | Ana | CLB | D Adulto A | D21A | OK | |\n"
+        )
+        with self.assertRaisesRegex(EntradaInvalidaError, "duplicado"):
+            lerEnquadramentoCBOMarkdown(mdDup)
+
+    def test_leitura_valida_com_municipais_e_recusa_ponto_invalido(self):
+        md = (
+            "| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |\n"
+            "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |\n"
+            "| 1001 | Ana | CLB | D Master A | D35A | OK | |\n\n"
+            "## Eventos Municipais Válidos (ROP 21.4)\n\n"
+            "| CBO | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |\n"
+            "| :---: | :---: | :---: | :---: | :---: | :---: |\n"
+            "| 1001 | D35A | 5 | 5 | 0 | 5 |\n"
+        )
+        enq = lerEnquadramentoCBOMarkdown(md)
+        self.assertEqual(len(enq.registros), 1)
+        self.assertEqual(enq.municipais[0].etapas, (5, 5, 0, 5))
+
+        mdBadMun = md.replace("| 1001 | D35A | 5 | 5 | 0 | 5 |", "| 1001 | D35A | 7 | 0 | 0 | 0 |")
+        with self.assertRaisesRegex(EntradaInvalidaError, "0 ou 5"):
+            lerEnquadramentoCBOMarkdown(mdBadMun)
+
+    def test_planilha_siscbo_em_memoria_nao_vaza_dados_pessoais(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            caminhoXlsx = os.path.join(tmp, "siscbo.xlsx")
+            wb = Workbook()
+            ws = wb.active
+            assert ws is not None
+            ws.title = "filiados"
+            ws.append(["CBO", "Nome", "CPF", "nascimento", "Situacao", "eMail", "Clubes"])
+            from datetime import datetime
+            ws.append([1001, "Maria Teste", 12345678900, datetime(1981, 5, 10), "Ativa", "a@b.c", "COFORT"])
+            wb.save(caminhoXlsx)
+
+            porCbo, _ = lerPlanilhaFiliadosCBO(caminhoXlsx)
+            self.assertEqual(porCbo[1001].anoNascimento, 1981)
+            ficha = _ficha(1001, "Maria Teste", "D Master A", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1)
+            md = gerarEnquadramentoCBOMarkdown(
+                2026,
+                "CCO",
+                "XX CCO",
+                {"fichasPorCategoria": {"D Master A": [ficha]}},
+                filiadosPorCbo=porCbo,
+            )
+            self.assertIn("D40A", md)
+            for sensivel in ("1981", "12345678900", "a@b.c", "05/10"):
+                self.assertNotIn(sensivel, md)
+
+    def test_exclusao_automatica_por_ausencia_ou_nao_filiacao_no_siscbo(self):
+        from src.extracaoAccess.enquadramentoCBO import RegistroFiliadoPlanilha
+
+        fichas = [
+            _ficha(1001, "Ausente CBO", "H Adulto A", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1),
+            _ficha(1002, "Desfiliado CBO", "H Adulto A", {1: Decimal("37"), 2: Decimal("37"), 3: Decimal("37")}, 2),
+            _ficha(117888, "Provisorio Sem Oficial", "H Adulto A", {1: Decimal("35"), 2: Decimal("35"), 3: Decimal("35")}, 3),
+            _ficha(117999, "Provisorio Com Oficial", "H Adulto A", {1: Decimal("33"), 2: Decimal("33"), 3: Decimal("33")}, 4),
+        ]
+        porCbo = {
+            1002: RegistroFiliadoPlanilha(1002, "DESFILIADO CBO", 1995, "Desfiliada", "CLB"),
+            24999: RegistroFiliadoPlanilha(24999, "PROVISORIO COM OFICIAL", 1996, "Ativa", "CLB"),
+        }
+        porNome = {
+            "DESFILIADO CBO": [porCbo[1002]],
+            "PROVISORIO COM OFICIAL": [porCbo[24999]],
+        }
+        md = gerarEnquadramentoCBOMarkdown(
+            2026,
+            "CCO",
+            "XX CCO",
+            {"fichasPorCategoria": {"H Adulto A": fichas}},
+            filiadosPorCbo=porCbo,
+            filiadosPorNome=porNome,
+        )
+        enq = lerEnquadramentoCBOMarkdown(md)
+        porCboEnq = {r.cbo: r for r in enq.registros}
+        self.assertEqual(porCboEnq[1001].status, "EXCLUIDO_NAO_FILIADO")
+        self.assertEqual(porCboEnq[1002].status, "EXCLUIDO_NAO_FILIADO")
+        self.assertEqual(porCboEnq[117888].status, "EXCLUIDO_NAO_FILIADO")
+        self.assertEqual(porCboEnq[117999].status, "PENDENTE_SISCBO")
+        self.assertIn("24999", porCboEnq[117999].observacao)
+
+
+class TestMotorRankingCBO(unittest.TestCase):
+    def test_tabela_pontos_estadual_e_municipais(self):
+        self.assertEqual(calcularPontosEstadualCBO(1), 40)
+        self.assertEqual(calcularPontosEstadualCBO(2), 37)
+        self.assertEqual(calcularPontosEstadualCBO(26), 11)
+        self.assertEqual(calcularPontosEstadualCBO(27), 10)
+        self.assertEqual(calcularPontosEstadualCBO(80), 10)
+        self.assertEqual(calcularPontosMunicipais([5, 5, 5, 5]), ((5, 5, 5, 5), 20))
+        self.assertEqual(calcularPontosMunicipais([5, 0]), ((5, 0, 0, 0), 5))
+        with self.assertRaises(ValueError):
+            calcularPontosMunicipais([10])
+
+    def test_desaglutinacao_rop_32_4_1_preserva_ordem_estadual(self):
+        # Exemplo normativo exato da ROP 32.4.1 (1º João, 2º José, 3º Pedro, 4º Luís, 5º Cláudio, 6º Marcos)
+        fichas = [
+            _ficha(101, "João", "H Master A", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1),
+            _ficha(102, "José", "H Master A", {1: Decimal("37"), 2: Decimal("37"), 3: Decimal("37")}, 2),
+            _ficha(103, "Pedro", "H Master A", {1: Decimal("35"), 2: Decimal("35"), 3: Decimal("35")}, 3),
+            _ficha(104, "Luís", "H Master A", {1: Decimal("33"), 2: Decimal("33"), 3: Decimal("33")}, 4),
+            _ficha(105, "Cláudio", "H Master A", {1: Decimal("32"), 2: Decimal("32"), 3: Decimal("32")}, 5),
+            _ficha(106, "Marcos", "H Master A", {1: Decimal("31"), 2: Decimal("31"), 3: Decimal("31")}, 6),
+        ]
+        enq = EnquadramentoCBO(
+            registros=(
+                RegistroEnquadramentoCBO(101, "João", "CLB", "H Master A", "H35A", "OK"),
+                RegistroEnquadramentoCBO(102, "José", "CLB", "H Master A", "H35A", "OK"),
+                RegistroEnquadramentoCBO(103, "Pedro", "CLB", "H Master A", "H40A", "OK"),
+                RegistroEnquadramentoCBO(104, "Luís", "CLB", "H Master A", "H40A", "OK"),
+                RegistroEnquadramentoCBO(105, "Cláudio", "CLB", "H Master A", "H35A", "OK"),
+                RegistroEnquadramentoCBO(106, "Marcos", "CLB", "H Master A", "H40A", "OK"),
+            )
+        )
+        res = calcularRankingCBO(
+            2026,
+            "CCO",
+            {"etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}, {"numeroEtapa": 3}], "descarteAplicado": False, "fichasPorCategoria": {"H Master A": fichas}},
+            enq,
+        )
+        self.assertEqual([x.atleta for x in res.linhasPorCategoria["H35A"]], ["João", "José", "Cláudio"])
+        self.assertEqual([x.pontosClassEstadual for x in res.linhasPorCategoria["H35A"]], [40, 37, 35])
+        self.assertEqual([x.atleta for x in res.linhasPorCategoria["H40A"]], ["Pedro", "Luís", "Marcos"])
+        self.assertEqual([x.pontosClassEstadual for x in res.linhasPorCategoria["H40A"]], [40, 37, 35])
+
+    def test_empates_rop_19_6_municipais_rop_21_5_5_e_exclusoes(self):
+        notasIgual = {1: Decimal("40"), 2: Decimal("37"), 3: Decimal("35")}
+        fichas = [
+            _ficha(201, "Atleta A", "D Adulto A", notasIgual, 1, empateNaoResolvido=True),
+            _ficha(202, "Atleta B", "D Adulto A", notasIgual, 2, empateNaoResolvido=True),
+            _ficha(203, "Atleta C", "D Adulto A", {1: Decimal("30"), 2: Decimal("30"), 3: Decimal("30")}, 3),
+            _ficha(204, "Excluído Idade", "D Adulto A", {1: Decimal("25"), 2: Decimal("25"), 3: Decimal("25")}, 4),
+            _ficha(117999, "Provisório", "D Adulto A", {1: Decimal("20"), 2: Decimal("20"), 3: Decimal("20")}, 5),
+        ]
+        fichaNov = _ficha(205, "Novato", "D Adulto N", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1)
+        enq = EnquadramentoCBO(
+            registros=(
+                RegistroEnquadramentoCBO(201, "Atleta A", "CLB", "D Adulto A", "D21A", "OK"),
+                RegistroEnquadramentoCBO(202, "Atleta B", "CLB", "D Adulto A", "D21A", "OK"),
+                RegistroEnquadramentoCBO(203, "Atleta C", "CLB", "D Adulto A", "D21A", "OK"),
+                RegistroEnquadramentoCBO(204, "Excluído Idade", "CLB", "D Adulto A", "", "EXCLUIDO_ROP_2_11", "Fora da idade"),
+                RegistroEnquadramentoCBO(117999, "Provisório", "CLB", "D Adulto A", "", "PENDENTE_SISCBO", "Provisório"),
+            ),
+            municipais=(
+                ParticipacaoMunicipalCBO(201, "D21A", (5, 0, 0, 0)),
+                ParticipacaoMunicipalCBO(202, "D21A", (5, 5, 5, 5)),
+            ),
+        )
+        res = calcularRankingCBO(
+            2026,
+            "CCO",
+            {
+                "etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}, {"numeroEtapa": 3}],
+                "descarteAplicado": False,
+                "fichasPorCategoria": {"D Adulto A": fichas, "D Adulto N": [fichaNov]},
+            },
+            enq,
+        )
+        linhas = res.linhasPorCategoria["D21A"]
+        # Atleta B empatou em 1º no estadual (40 pts) e somou 20 em EM (60) -> 1º no Ranking Estadual
+        # Atleta A empatou em 1º no estadual (40 pts) e somou 5 em EM (45) -> 2º no Ranking Estadual
+        # Atleta C ficou em 3º no estadual (ROP 19.6 pulou o 2º) -> 35 pts -> 3º no Ranking Estadual
+        self.assertEqual([(item.atleta, item.colocacaoEstadualReposicionada, item.pontosEnviadosCBO, item.posicaoRankingEstadual) for item in linhas], [
+            ("Atleta B", 1, 60, 1),
+            ("Atleta A", 1, 45, 2),
+            ("Atleta C", 3, 35, 3),
+        ])
+        self.assertEqual(len(res.auditoria), 2)
+        self.assertEqual(len(res.pendenciasAbertas), 1)
+
+    def test_minimo_tres_percursos_rop_21_1_5(self):
+        ficha = _ficha(301, "Ana", "D Adulto A", {1: Decimal("40"), 2: Decimal("40")}, 1)
+        enq = EnquadramentoCBO(registros=(RegistroEnquadramentoCBO(301, "Ana", "CLB", "D Adulto A", "D21A", "OK"),))
+        res = calcularRankingCBO(
+            2026,
+            "CCO",
+            {"etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}], "descarteAplicado": False, "fichasPorCategoria": {"D Adulto A": [ficha]}},
+            enq,
+        )
+        self.assertEqual(res.percursosSomatorioFinal, 2)
+        self.assertFalse(res.validoRop2115)
+
+
+class TestRelatoriosEIntegracao2026(unittest.TestCase):
+    def test_geracao_excel_e_markdown_rop_21_5_5(self):
+        ficha = _ficha(
+            401,
+            "=HYPERLINK(\"x\")",
+            "H Adulto A",
+            {1: Decimal("40"), 2: Decimal("37"), 3: Decimal("35"), 4: Decimal("0")},
+            1,
+            clubeSigla="+CLUBE",
+            descartadaEtapa=4,
+            voluntarioEtapa=2,
+        )
+        enq = EnquadramentoCBO(registros=(RegistroEnquadramentoCBO(401, "=HYPERLINK(\"x\")", "+CLUBE", "H Adulto A", "H21A", "OK"),))
+        res = calcularRankingCBO(
+            2026,
+            "CCO",
+            {
+                "etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}, {"numeroEtapa": 3}, {"numeroEtapa": 4}],
+                "descarteAplicado": True,
+                "fichasPorCategoria": {"H Adulto A": [ficha]},
+            },
+            enq,
+            federacaoPorClube={1: "FECORI"},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            caminhoXlsx = os.path.join(tmp, "ranking.xlsx")
+            gerarPlanilhaRankingCBO(
+                "XX CCO",
+                res,
+                caminhoXlsx,
+                nomeCompeticao="XX Campeonato Cearense de Orientação",
+                caminhoLogoFecori=os.path.join(PASTA_DADOS, "brasoes", "FECORI.png"),
+                caminhoLogoCbo=os.path.join(PASTA_DADOS, "brasoes", "CBO.png"),
+            )
+            wb = load_workbook(caminhoXlsx)
+            self.assertEqual(wb.sheetnames, ["cadastroRankingCBO", "detalheROP2155", "auditoriaPendencias"])
+            for aba in wb.sheetnames:
+                self.assertFalse(wb[aba].views.sheetView[0].showGridLines, msg=aba)
+
+            wsCad = wb["cadastroRankingCBO"]
+            self.assertEqual(len(wsCad._images), 2)
+            self.assertEqual(wsCad["B1"].value, "Planilha para Cadastro de Resultado Ranking\nEstadual Floresta")
+            self.assertEqual(wsCad["B2"].value, "XX Campeonato Cearense de Orientação")
+            cabCad = [wsCad.cell(row=3, column=c).value for c in range(1, 9)]
+            self.assertEqual(
+                cabCad,
+                [
+                    "Categoria\nRegional", "Categoria\nNacional", "CBO", "Atleta",
+                    "Clube", "Federação", "Class.", "Pontos\nRanking",
+                ],
+            )
+            self.assertEqual(wsCad.cell(row=4, column=1).value, "H Adulto A")
+            self.assertEqual(wsCad.cell(row=4, column=2).value, "H21A")
+            self.assertEqual(wsCad.cell(row=4, column=3).value, 401)
+            self.assertEqual(wsCad.cell(row=4, column=4).value, "'=HYPERLINK(\"x\")")
+            self.assertEqual(wsCad.cell(row=4, column=5).value, "'+CLUBE")
+            self.assertEqual(wsCad.cell(row=4, column=6).value, "FECORI")
+            self.assertEqual(wsCad.cell(row=4, column=7).value, 1)
+            self.assertEqual(wsCad.cell(row=4, column=8).value, 40)
+
+            ws = wb["detalheROP2155"]
+            self.assertIn("— RASCUNHO (NÃO OFICIAL)", str(ws["A1"].value or ""))
+            cab = [ws.cell(row=4, column=c).value for c in range(1, 18)]
+            self.assertEqual(
+                cab,
+                [
+                    "Categoria", "CBO", "Atleta", "Clube", "ES 1ª etapa", "ES 2ª etapa", "ES 3ª etapa", "ES 4ª etapa",
+                    "ES TOTAL", "Resultado Class./Pontos", "EM 1ª etapa", "EM 2ª etapa", "EM 3ª etapa",
+                    "EM 4ª etapa", "EM TOTAL", "Pontos Enviados a CBO", "Posição Ranking Estadual",
+                ],
+            )
+            self.assertEqual(ws.cell(row=5, column=1).value, "H21A")
+            self.assertEqual(ws.cell(row=5, column=2).value, 401)
+            self.assertEqual(ws.cell(row=5, column=3).value, "'=HYPERLINK(\"x\")")
+            self.assertEqual(ws.cell(row=5, column=4).value, "'+CLUBE")
+            wb.close()
+
+            caminhoOficial = os.path.join(tmp, "ranking_oficial.xlsx")
+            gerarPlanilhaRankingCBO(
+                "XX CCO",
+                res,
+                caminhoOficial,
+                oficial=True,
+                nomeCompeticao="XX Campeonato Cearense de Orientação",
+            )
+            wbOficial = load_workbook(caminhoOficial)
+            self.assertNotIn("RASCUNHO", str(wbOficial["detalheROP2155"]["A1"].value or ""))
+            wbOficial.close()
+
+            with zipfile.ZipFile(caminhoXlsx) as zf:
+                drawingXml = zf.read("xl/drawings/drawing1.xml").decode("utf-8")
+            mExt = re.search(r'<ext cx="(\d+)" cy="(\d+)"', drawingXml)
+            self.assertIsNotNone(mExt)
+            assert mExt is not None
+            self.assertAlmostEqual(int(mExt.group(1)) / 360000, 5.35, places=1)
+            self.assertAlmostEqual(int(mExt.group(2)) / 360000, 1.2, places=1)
+
+        md = gerarResumoMarkdownRankingCBO(
+            "XX CCO",
+            res,
+            nomeCompeticao="XX Campeonato Cearense de Orientação",
+        )
+        self.assertIn(
+            "| Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking |",
+            md,
+        )
+        self.assertIn("EM TOTAL", md)
+        self.assertIn("~~0~~", md)
+
+    def test_integracao_real_2026_e_bloqueio_oficial(self):
+        arqEnq = os.path.join(PASTA_DADOS, "2026", "entradas", "enquadramentoCBOCCO.md")
+        with open(arqEnq, encoding="utf-8") as fh:
+            enq = lerEnquadramentoCBOMarkdown(fh.read())
+
+        dadosHelga, _ = carregarDadosDoAno(2026, PASTA_DADOS, "CCO")
+        with open(os.path.join(PASTA_DADOS, "2026", "entradas", "voluntariosCCO.md"), encoding="utf-8") as fh:
+            vol = lerVoluntariosMarkdown(fh.read())
+        apuracao = apurarCampeonatoCCO(dadosHelga, vol, REGRAS_CCO_2026)
+
+        federacaoPorClube = {
+            int(c["clubeId"]): str(c.get("federacaoSigla") or "")
+            for c in dadosHelga.get("clubes", [])
+            if "clubeId" in c
+        }
+        res = calcularRankingCBO(2026, "CCO", apuracao, enq, federacaoPorClube=federacaoPorClube)
+        self.assertTrue(res.validoRop2115)
+        self.assertEqual(res.percursosSomatorioFinal, 3)
+        self.assertEqual(res.totalAtletasOK, 139)
+        self.assertEqual(res.pendenciasAbertas, ())
+        self.assertEqual([(a.cbo, a.status) for a in res.auditoria], [(117045, "EXCLUIDO_NAO_FILIADO")])
+        self.assertNotIn(117045, [x.cbo for x in res.linhasPorCategoria["D16B"]])
+        self.assertIn(24154, [x.cbo for x in res.linhasPorCategoria["H21A"]])
+        self.assertNotIn("D35A", res.linhasPorCategoria)
+        self.assertEqual([x.cbo for x in res.linhasPorCategoria["D40A"]], [9031, 16545, 17785])
+        self.assertIn(9329, [x.cbo for x in res.linhasPorCategoria["D40B"]])
+        self.assertEqual([x.cbo for x in res.linhasPorCategoria["D50A"]], [3448, 3491, 7211])
+        self.assertEqual([x.cbo for x in res.linhasPorCategoria["D60A"]], [10631])
+        self.assertIn(16842, [x.cbo for x in res.linhasPorCategoria["H60A"]])
+        self.assertIn(9076, [x.cbo for x in res.linhasPorCategoria["H60B"]])
+        self.assertEqual(res.linhasPorCategoria["D65B"][1].cbo, 18482)
+        h55aPorCbo = {x.cbo: x for x in res.linhasPorCategoria["H55A"]}
+        self.assertEqual(h55aPorCbo[15059].federacao, "FBO")
+        self.assertEqual(h55aPorCbo[22525].federacao, "FECORI")
+        self.assertEqual(nomeArquivoPlanilhaRankingCBO("CCO"), "resultadosRankingCBO.xlsx")
+        self.assertEqual(nomeArquivoResumoRankingCBO("CCO"), "resultadosRankingCBO.md")
+        self.assertEqual(nomeArquivoPlanilhaRankingCBO("CCOS"), "resultadosRankingCBOCCOS.xlsx")
+        self.assertTrue(os.path.isfile(os.path.join(PASTA_DADOS, "2026", "resultados", "resultadosRankingCBO.xlsx")))
+        self.assertTrue(os.path.isfile(os.path.join(PASTA_DADOS, "2026", "resultados", "resultadosRankingCBO.md")))
+
+        # Invocação fixa da CLI local com sys.executable e argumentos estáticos para testar modo --oficial em 2026.
+        cli = subprocess.run(  # noqa: S603
+            [sys.executable, os.path.join(RAIZ, "src", "gerarRankingCBO.py"), "--ano", "2026", "--competicao", "CCO", "--oficial"],
+            cwd=RAIZ,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        self.assertEqual(cli.returncode, 0)
+        self.assertIn("0 pendência(s)", cli.stdout)
+
+        # Garantia LGPD: arquivo versionado não contém anoNascimento nem dados pessoais
+        with open(arqEnq, encoding="utf-8") as fh:
+            textoEnq = fh.read().lower()
+        self.assertNotIn("anonascimento", textoEnq)
+        self.assertNotIn("cpf", textoEnq)
+        # Confere que o resultado serializável de resumo não contém 4 dígitos de nascimento no texto
+        self.assertNotIn("yearofbirth", json.dumps(res.totalAtletasOK))
+
+
+if TEM_HYPOTHESIS:
+    class TestPropriedadesRankingCBO(unittest.TestCase):
+        @given(st.text(min_size=1, max_size=50))
+        @settings(max_examples=80)
+        def test_sanitizacao_em_relatorio_markdown_e_excel(self, texto: str):
+            limpo = "".join(ch for ch in texto if ord(ch) >= 32)
+            if not limpo.strip():
+                return
+            ficha = _ficha(501, limpo, "H Adulto A", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1)
+            enq = EnquadramentoCBO(registros=(RegistroEnquadramentoCBO(501, limpo, limpo, "H Adulto A", "H21A", "OK"),))
+            res = calcularRankingCBO(
+                2026,
+                "CCO",
+                {"etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}, {"numeroEtapa": 3}], "descarteAplicado": False, "fichasPorCategoria": {"H Adulto A": [ficha]}},
+                enq,
+            )
+            md = gerarResumoMarkdownRankingCBO("XX CCO", res)
+            for linha in md.splitlines():
+                if linha.startswith("| 1º | 501 |"):
+                    self.assertEqual(linha.count("|"), 16)

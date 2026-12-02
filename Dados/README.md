@@ -8,6 +8,6 @@ Cada subpasta `<ano>/` é dividida em três áreas para não misturar fontes hum
 
 Na raiz de `<ano>/` ficam a logo de cada edição (`logo<competicao>.*`) e a apresentação anual única com as estatísticas de participação (`apresentacao.pdf`), gerada por `python src/gerarApresentacao.py --ano <ano>` ([spec](../.agents/specs/apresentacao-anual/spec.md)).
 
-Na raiz de `Dados/` ficam também `logoFECORI.png` e a pasta `brasoes/` (um arquivo por clube, nomeado pela sigla em camelCase), usados nos PDFs finais.
+Na pasta `brasoes/` na raiz de `Dados/` ficam as logos da FECORI (`FECORI.png`) e da CBO (`CBO.png`), além do brasão de cada clube (nomeado pela sigla em camelCase), usados nos PDFs finais e planilhas.
 
 Os hashes SHA-256 dos bancos `.mdb`/`.accdb` originais ficam registrados em [`arquivosCongelados.sha256`](arquivosCongelados.sha256).

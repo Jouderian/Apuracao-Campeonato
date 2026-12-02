@@ -4,7 +4,7 @@ description: Índice da base de conhecimento do projeto — decisões arquitetur
 
 # Base de Conhecimento
 
-Última atualização: 2026-11-29
+Última atualização: 2026-12-01
 
 Índice das páginas da wiki. As decisões formais ficam em `decisions/` como ADRs; specs, planos e workflows continuam sendo a fonte de verdade de cada iniciativa.
 
@@ -24,6 +24,7 @@ description: Índice da base de conhecimento do projeto — decisões arquitetur
 | [ADR-010](decisions/ADR-010-suporte-ao-ccos-e-nomenclatura-por-competicao.md) | Suporte ao CCOS e nomenclatura por competição | Sufixo `CCO`/`CCOS` em `Dados/<ano>/`, edição romana e terminologia em `RegrasRegulamento`, base SQLite multi-competição e apresentação anual única |
 | [ADR-011](decisions/ADR-011-regras-do-ccos-no-motor-de-calculo.md) | Regras do CCOS no motor de cálculo | Sem teto de 3 atletas em clubes de 2023/2024, voluntários do CCOS sem mínimo de metade e desempates de 2024 e 2027 |
 | [ADR-012](decisions/ADR-012-versionamento-bancos-access.md) | Versionamento dos bancos Access (`HelgaDat`) | Remoção de `.mdb` e `.accdb` do `.gitignore` após confirmação de ausência de dados sensíveis; bancos passam a ser versionados em `Dados/<ano>/entradas/` |
+| [ADR-013](decisions/ADR-013-enquadramento-cbo-sem-ano-de-nascimento.md) | Enquadramento etário CBO sem ano de nascimento | Tabela Markdown auditável (`enquadramentoCBO<competicao>.md`) apenas com categoria CBO derivada, preservando a ADR-003 e sinalizando pendências da FECORI/SISCBO |
 
 ## Páginas Técnicas
 
