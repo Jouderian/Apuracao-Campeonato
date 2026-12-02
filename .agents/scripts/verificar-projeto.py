@@ -242,6 +242,29 @@ def checar_regras_por_ano(raiz):
 
 
 # --------------------------------------------------------------------------
+# 4c-ter. Enquadramento CBO: valida estrutura e ausência de ano/data de nascimento (ADR-013).
+# --------------------------------------------------------------------------
+def checar_enquadramento_cbo(raiz):
+    sys.path.insert(0, raiz)
+    from src.extracaoAccess.enquadramentoCBO import lerEnquadramentoCBOMarkdown
+    from src.extracaoAccess.validarEntrada import EntradaInvalidaError
+
+    pasta_dados = os.path.join(raiz, 'Dados')
+    for ano in sorted(os.listdir(pasta_dados)):
+        pasta = os.path.join(pasta_dados, ano, 'entradas')
+        if not ano.isdigit() or not os.path.isdir(pasta):
+            continue
+        for nome in sorted(os.listdir(pasta)):
+            if not (nome.startswith('enquadramentoCBO') and nome.endswith('.md')):
+                continue
+            rel = f'Dados/{ano}/entradas/{nome}'
+            try:
+                lerEnquadramentoCBOMarkdown(ler(os.path.join(pasta, nome)))
+            except (OSError, EntradaInvalidaError) as erro:
+                falha(rel, 0, f'enquadramento CBO recusado: {erro}')
+
+
+# --------------------------------------------------------------------------
 # 4d. Cadeia de suprimentos: Actions fixadas por SHA e dependências com hash (ADR-004).
 # --------------------------------------------------------------------------
 def checar_workflows_fixados(raiz):
@@ -338,6 +361,7 @@ def main():
     checar_origem_extraidos(RAIZ)
     checar_extraidos_validos(RAIZ)
     checar_regras_por_ano(RAIZ)
+    checar_enquadramento_cbo(RAIZ)
     checar_workflows_fixados(RAIZ)
     checar_dependencias_com_hash(RAIZ)
     rodar_analise_estatica(RAIZ)

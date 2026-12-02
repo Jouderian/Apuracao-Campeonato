@@ -33,6 +33,7 @@ ignore = ["E501", "UP009"]
 # Scripts de entrada ajustam o sys.path antes de importar os módulos do projeto.
 "src/apurarCampeonato.py" = ["E402"]
 "src/gerarApresentacao.py" = ["E402"]
+"src/gerarRankingCBO.py" = ["E402"]
 "src/extracaoAccess/extrairHelga.py" = ["E402"]
 # assert e dados sintéticos são normais em testes.
 "tests/*" = ["S101", "S105", "S106"]

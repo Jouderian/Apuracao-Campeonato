@@ -44,7 +44,6 @@ Relação oficial de atletas convocados formalmente por seus clubes para atuarem
 ## Unificação de Cadastros (CBO Provisório para CBO Oficial)
 
 | CBO Provisório | CBO Oficial | Atleta | Clube Oficial |
-| :---: | :---: | :--- | :---: |
+| :---: | :---: | :--- | :--- |
 | 990004 | 24219 | Samilla Pontes Braga | TRILHA NORTE |
-
-
+| 117050 | 24154 | Cayo Henrique Borret Da Silva | COCAP |
