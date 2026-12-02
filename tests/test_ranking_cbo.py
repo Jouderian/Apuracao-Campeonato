@@ -47,6 +47,7 @@ from src.extracaoAccess.leitorVoluntarios import lerVoluntariosMarkdown
 from src.extracaoAccess.mesclarComplemento import carregarDadosDoAno
 from src.extracaoAccess.validarEntrada import (
     EntradaInvalidaError,
+    nomeArquivoEnquadramentoCBO,
     nomeArquivoPlanilhaRankingCBO,
     nomeArquivoResumoRankingCBO,
 )
@@ -287,6 +288,50 @@ class TestLeitorEnquadramentoCBO(unittest.TestCase):
         self.assertEqual(porCboEnq[117999].status, "PENDENTE_SISCBO")
         self.assertIn("24999", porCboEnq[117999].observacao)
 
+    def test_ajustes_manuais_enquadramento_preservados_e_validados(self):
+        from src.extracaoAccess.enquadramentoCBO import RegistroFiliadoPlanilha
+
+        textoComAjuste = (
+            "# Enquadramento Etário CBO — 2026\n\n"
+            "| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |\n"
+            "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |\n"
+            "| 8638 | Atleta Master | CLB | H Master A | H40A | OK |  |\n"
+            "| 9001 | Atleta Outro Evento | CLB | D Adulto A | D21A | OK |  |\n\n"
+            "## Ajustes de Enquadramento CBO\n\n"
+            "| CBO | Categoria Estadual | Categoria CBO | Motivo / Decisão |\n"
+            "| :---: | :--- | :---: | :--- |\n"
+            "| 8638 | H Master A | H35A | Adequação formal |\n\n"
+            "## Eventos Municipais Válidos (ROP 21.4)\n\n"
+            "| CBO | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |\n"
+            "| :---: | :---: | :---: | :---: | :---: | :---: |\n"
+            "| 8638 | H35A | 5 | 0 | 0 | 0 |\n"
+        )
+        enq = lerEnquadramentoCBOMarkdown(textoComAjuste)
+        porCbo = {r.cbo: r for r in enq.registros}
+        self.assertEqual(porCbo[8638].categoriaCBO, "H35A")
+        self.assertIn("Adequação formal", porCbo[8638].observacao)
+        self.assertEqual(enq.municipais[0].etapas, (5, 0, 0, 0))
+
+        ficha = _ficha(8638, "Atleta Master", "H Master A", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1)
+        regSiscbo = {8638: RegistroFiliadoPlanilha(8638, "ATLETA MASTER", 1983, "Ativa", "CLB")}
+        regenerado = gerarEnquadramentoCBOMarkdown(
+            2026,
+            "CCO",
+            "XX CCO",
+            {"fichasPorCategoria": {"H Master A": [ficha]}},
+            filiadosPorCbo=regSiscbo,
+            textoExistente=textoComAjuste,
+        )
+        enqReg = lerEnquadramentoCBOMarkdown(regenerado)
+        porCboReg = {r.cbo: r for r in enqReg.registros}
+        self.assertEqual(porCboReg[8638].categoriaCBO, "H35A")
+        self.assertIn(9001, porCboReg)
+        self.assertEqual(enqReg.municipais[0].etapas, (5, 0, 0, 0))
+
+        mdCatInvalida = textoComAjuste.replace("| 8638 | H Master A | H35A | Adequação formal |", "| 8638 | H Master A | H35N | Motivo |")
+        with self.assertRaisesRegex(EntradaInvalidaError, "categoria CBO inválida"):
+            lerEnquadramentoCBOMarkdown(mdCatInvalida)
+
 
 class TestMotorRankingCBO(unittest.TestCase):
     def test_tabela_pontos_estadual_e_municipais(self):
@@ -499,7 +544,7 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
         self.assertIn("~~0~~", md)
 
     def test_integracao_real_2026_e_bloqueio_oficial(self):
-        arqEnq = os.path.join(PASTA_DADOS, "2026", "entradas", "enquadramentoCBOCCO.md")
+        arqEnq = os.path.join(PASTA_DADOS, "2026", "entradas", nomeArquivoEnquadramentoCBO("CCO"))
         with open(arqEnq, encoding="utf-8") as fh:
             enq = lerEnquadramentoCBOMarkdown(fh.read())
 
@@ -528,10 +573,14 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
         self.assertEqual([x.cbo for x in res.linhasPorCategoria["D60A"]], [10631])
         self.assertIn(16842, [x.cbo for x in res.linhasPorCategoria["H60A"]])
         self.assertIn(9076, [x.cbo for x in res.linhasPorCategoria["H60B"]])
+        self.assertEqual([x.cbo for x in res.linhasPorCategoria["H35A"]], [8638])
+        self.assertEqual([x.cbo for x in res.linhasPorCategoria["H40A"]], [16592, 18409, 21971, 4457])
         self.assertEqual(res.linhasPorCategoria["D65B"][1].cbo, 18482)
         h55aPorCbo = {x.cbo: x for x in res.linhasPorCategoria["H55A"]}
         self.assertEqual(h55aPorCbo[15059].federacao, "FBO")
         self.assertEqual(h55aPorCbo[22525].federacao, "FECORI")
+        self.assertEqual(nomeArquivoEnquadramentoCBO("CCO"), "enquadramentoCBO.md")
+        self.assertEqual(nomeArquivoEnquadramentoCBO("CCOS"), "enquadramentoCBO.md")
         self.assertEqual(nomeArquivoPlanilhaRankingCBO("CCO"), "resultadosRankingCBO.xlsx")
         self.assertEqual(nomeArquivoResumoRankingCBO("CCO"), "resultadosRankingCBO.md")
         self.assertEqual(nomeArquivoPlanilhaRankingCBO("CCOS"), "resultadosRankingCBOCCOS.xlsx")

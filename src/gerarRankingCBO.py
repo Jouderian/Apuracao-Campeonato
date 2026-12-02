@@ -60,7 +60,7 @@ def main() -> int:
     parser.add_argument(
         "--gerar-enquadramento",
         action="store_true",
-        help="Gera/atualiza Dados/<ano>/entradas/enquadramentoCBO<comp>.md a partir da planilha SISCBO e/ou ODBC local",
+        help="Gera/atualiza Dados/<ano>/entradas/enquadramentoCBO.md a partir da planilha SISCBO e/ou ODBC local",
     )
     parser.add_argument(
         "--planilha-cbo",
@@ -129,6 +129,11 @@ def main() -> int:
                 except Exception as erro:  # noqa: BLE001
                     print(f"Aviso: falha ao consultar ODBC ({erro}); seguindo sem leitura do .mdb.", file=sys.stderr)
 
+        textoExistente: str | None = None
+        if os.path.isfile(arqEnquadramentoMd):
+            with open(arqEnquadramentoMd, encoding="utf-8") as fh:
+                textoExistente = fh.read()
+
         conteudoMd = gerarEnquadramentoCBOMarkdown(
             args.ano,
             args.competicao,
@@ -137,6 +142,7 @@ def main() -> int:
             filiadosPorCbo=filiadosPorCbo,
             filiadosPorNome=filiadosPorNome,
             anosNascimentoOdbc=anosOdbc,
+            textoExistente=textoExistente,
         )
         os.makedirs(os.path.dirname(arqEnquadramentoMd), exist_ok=True)
         with open(arqEnquadramentoMd, "w", encoding="utf-8", newline="\n") as fh:

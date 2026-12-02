@@ -6,7 +6,7 @@ status: ativa
 # Especificação: Envio de Resultados para o Ranking Nacional da CBO
 
 ## O Quê
-Pipeline automatizado e reutilizável (a partir de 2026, para **CCO** e **CCOS**) que lê a apuração estadual do motor ([`scoring-engine`](../scoring-engine/spec.md)) e o enquadramento etário auditável (`Dados/<ano>/entradas/enquadramentoCBO<competicao>.md`), reposiciona as categorias aglutinadas no padrão CBO, calcula a pontuação de Ranking Nacional e gera a planilha padronizada de cadastro CBO com detalhamento **ROP 21.5.5** (`Dados/<ano>/resultados/resultadosRankingCBO.xlsx` no CCO ou `resultadosRankingCBOCCOS.xlsx` no CCOS, e resumo em `.md`).
+Pipeline automatizado e reutilizável (a partir de 2026, para **CCO** e **CCOS**) que lê a apuração estadual do motor ([`scoring-engine`](../scoring-engine/spec.md)) e o enquadramento etário auditável (`Dados/<ano>/entradas/enquadramentoCBO.md`), reposiciona as categorias aglutinadas no padrão CBO, calcula a pontuação de Ranking Nacional e gera a planilha padronizada de cadastro CBO com detalhamento **ROP 21.5.5** (`Dados/<ano>/resultados/resultadosRankingCBO.xlsx` no CCO ou `resultadosRankingCBOCCOS.xlsx` no CCOS, e resumo em `.md`).
 
 ## Por Quê
 As **Regras de Orientação Pedestre (ROP 2026)** determinam que as federações estaduais enviem à CBO até **20 de dezembro** os resultados dos campeonatos estaduais e municipais, por modalidade (Floresta e Sprint), com as categorias aglutinadas já reposicionadas no padrão de idade da CBO (**ROP 21.4.3**, **21.5.4**, **32.4.1** e **32.4.2**). Resultados não reposicionados são desconsiderados para o Ranking Nacional. Automatizar esse processo reduz trabalho manual, garante reprodutibilidade e preserva as restrições de LGPD da [ADR-003](../../wiki/decisions/ADR-003-sem-ano-de-nascimento-e-desempate-por-idade.md).
@@ -42,7 +42,7 @@ As **Regras de Orientação Pedestre (ROP 2026)** determinam que as federações
      - `H/D Junior A|B` → `H/D20A|B`
      - `H/D Infant B` → `H/D12B`
      - VIP sem aglutinação (`H/D65..95 A|B`) → mantém o mesmo código (`H65A`, `D65B`, `D80B`, etc.).
-   - Categorias aglutinadas multi-faixa (`Juven` → 14/16/18; `Master` → 35/40; `Sênior` → 45/50; `Vet` → 55/60) são divididas nas categorias padrão CBO conforme o enquadramento registrado em `enquadramentoCBO<competicao>.md`.
+   - Categorias aglutinadas multi-faixa (`Juven` → 14/16/18; `Master` → 35/40; `Sênior` → 45/50; `Vet` → 55/60) são divididas nas categorias padrão CBO conforme o enquadramento registrado em `enquadramentoCBO.md`.
    - Dentro de cada categoria padrão CBO resultante, preserva-se a **ordem relativa** da classificação final estadual (com os critérios de desempate do estadual; empates que persistam seguem a **ROP 19.6**, deixando desocupada a colocação seguinte).
    - **Critério na ROP 2.2/2.3 vs. 32.4.1:** quando a faixa natural do atleta estiver fora da categoria aglutinada disputada (permitido pelas regras **2.2** e **2.3**), o enquadramento utiliza a **faixa padrão CBO mais próxima da idade atual dentre as faixas válidas da categoria aglutinada** ([ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-nascimento.md)). Casos ainda dependentes de decisão formal da federação podem ser marcados como `PENDENTE_FECORI`.
 
@@ -59,9 +59,9 @@ As **Regras de Orientação Pedestre (ROP 2026)** determinam que as federações
    - `Pontos Enviados a CBO` = `Pontos Class. Estadual` + `EM TOTAL`.
    - `Posição Ranking Estadual` é atribuída por ordem decrescente de `Pontos Enviados a CBO` dentro de cada categoria padrão CBO (usando a colocação estadual reposicionada como desempate em caso de igualdade).
 
-## Formato de Entrada: `Dados/<ano>/entradas/enquadramentoCBO<competicao>.md`
+## Formato de Entrada: `Dados/<ano>/entradas/enquadramentoCBO.md`
 
-Conforme a [ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-nascimento.md), nenhum arquivo versionado pode conter `anoNascimento` ou data de nascimento. O enquadramento etário é registrado em Markdown auditável:
+Conforme a [ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-nascimento.md), nenhum arquivo versionado pode conter `anoNascimento` ou data de nascimento. O enquadramento etário é unificado por ano em `enquadramentoCBO.md` (atendendo `CCO`, `CCOS` e eventuais outros eventos da temporada) e registrado em Markdown auditável:
 
 - **Tabela principal:** `| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |`
 - **Valores permitidos para `Status`:**
@@ -70,8 +70,9 @@ Conforme a [ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-n
   - `PENDENTE_FECORI`: definição normativa pendente pela FECORI (ex.: ROP 2.3 vs. 32.4.1).
   - `EXCLUIDO_ROP_2_11`: excluído por competir fora dos limites de idade (**ROP 2.11**).
   - `EXCLUIDO_NAO_FILIADO`: excluído por não constar com filiação oficial ativa (`< 100000`) na lista do SISCBO (**ROP 21.1.4**).
+- **Seção opcional de ajustes manuais:** `## Ajustes de Enquadramento CBO` listando `| CBO | Categoria Estadual | Categoria CBO | Motivo / Decisão |` para adequações formais ou correções de enquadramento (ex.: reposicionamento em categoria aglutinada). Ao regenerar com `--gerar-enquadramento`, os ajustes são preservados e aplicados automaticamente na tabela principal (`Status = OK` e `Observação` com o motivo registrado); na leitura, prevalecem sobre a linha correspondente da tabela principal.
 - **Seção opcional de municipais:** `## Eventos Municipais Válidos (ROP 21.4)` listando `| CBO | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |` (ausente ou vazia quando não houver EM válidos no ano).
-- **Pré-preenchedor local (SISCBO Excel / Windows ODBC):** lê o ano de nascimento e a situação de filiação da planilha oficial exportada do SISCBO (`--planilha-cbo`, fonte primária) ou `YearOfBirth` do `HelgaDat<competicao>.mdb` apenas em memória para derivar a `Categoria CBO`, marcar `EXCLUIDO_NAO_FILIADO` quando ausente/sem filiação oficial ativa no SISCBO, sinalizar alertas etários e gerar/atualizar o Markdown sem nunca gravar ano/data de nascimento ou outros dados pessoais.
+- **Pré-preenchedor local (SISCBO Excel / Windows ODBC):** lê o ano de nascimento e a situação de filiação da planilha oficial exportada do SISCBO (`--planilha-cbo`, fonte primária) ou `YearOfBirth` do `HelgaDat<competicao>.mdb` apenas em memória para derivar a `Categoria CBO`, marcar `EXCLUIDO_NAO_FILIADO` quando ausente/sem filiação oficial ativa no SISCBO, sinalizar alertas etários e gerar/atualizar o Markdown preservando os ajustes manuais e sem nunca gravar ano/data de nascimento ou outros dados pessoais.
 
 ## Formato de Saída: Planilha Padronizada CBO, Detalhe ROP 21.5.5 e Relatório
 
@@ -88,12 +89,12 @@ Conforme a [ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-n
 - **Resumo Markdown (`Dados/<ano>/resultados/resultadosRankingCBO.md` no CCO; `resultadosRankingCBOCCOS.md` no CCOS):** espelho legível com a tabela padronizada de 8 colunas (`Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking`), o detalhamento por etapa (**ROP 21.5.5**) e a seção `## Auditoria e Pendências`.
 - **Modos de execução da CLI (`src/gerarRankingCBO.py`):**
   - Padrão (rascunho): gera a planilha e o Markdown sinalizando todas as pendências no terminal e na aba `auditoriaPendencias`, mantendo ` — RASCUNHO (NÃO OFICIAL)` em `detalheROP2155!A1` e no título do Markdown.
-  - `--oficial`: **recusa** a geração se houver qualquer atleta elegível A/B com status `PENDENTE_SISCBO` ou `PENDENTE_FECORI`, se o campeonato tiver menos de 3 percursos no somatório final (**ROP 21.1.5**) ou se faltar `enquadramentoCBO<competicao>.md`; quando aprovado sem pendências, gera `detalheROP2155!A1` sem o sufixo ` — RASCUNHO (NÃO OFICIAL)`.
+  - `--oficial`: **recusa** a geração se houver qualquer atleta elegível A/B com status `PENDENTE_SISCBO` ou `PENDENTE_FECORI`, se o campeonato tiver menos de 3 percursos no somatório final (**ROP 21.1.5**) ou se faltar `enquadramentoCBO.md`; quando aprovado sem pendências, gera `detalheROP2155!A1` sem o sufixo ` — RASCUNHO (NÃO OFICIAL)`.
 
 ## Arquitetura Prevista (Clean Architecture)
 
 Seguindo [`code-standards.md`](../../rules/code-standards.md):
-- `src/extracaoAccess/enquadramentoCBO.py`: leitor/validador puro do Markdown `enquadramentoCBO<competicao>.md` e pré-preenchedor opcional via planilha SISCBO (`--planilha-cbo`) ou ODBC (somente derivação da categoria CBO em memória, sem exportar ano de nascimento).
+- `src/extracaoAccess/enquadramentoCBO.py`: leitor/validador puro do Markdown `enquadramentoCBO.md` e pré-preenchedor opcional via planilha SISCBO (`--planilha-cbo`) ou ODBC (somente derivação da categoria CBO em memória, sem exportar ano de nascimento).
 - `src/motorCalculo/rankingCBO.py`: funções puras e determinísticas para filtragem A/B, reposicionamento (ROP 32.4.1), tabela de pontuação CBO (ROP 21.5.1), cômputo de EM (ROP 21.4.1) e ranqueamento final, sem acesso a banco ou disco.
 - `src/relatorios/geradorExcelRankingCBO.py`: formatação da planilha `.xlsx` (modelo ROP 21.5.5) com `sanitizarCelulaExcel` e geração do resumo `.md`.
 - `src/gerarRankingCBO.py`: ponto de entrada CLI (`--ano`, `--competicao`, `--oficial`, `--gerar-enquadramento`, `--planilha-cbo`, `--sem-odbc`).
@@ -106,7 +107,7 @@ Seguindo [`code-standards.md`](../../rules/code-standards.md):
 
 ## Critérios de Aceitação
 - [x] `ADR-013` registrada e referenciada nos índices.
-- [x] Leitor e pré-preenchedor de `enquadramentoCBO<competicao>.md` em `src/extracaoAccess/enquadramentoCBO.py`, recusando qualquer campo de ano/data de nascimento ([ADR-003](../../wiki/decisions/ADR-003-sem-ano-de-nascimento-e-desempate-por-idade.md)).
+- [x] Leitor e pré-preenchedor de `enquadramentoCBO.md` em `src/extracaoAccess/enquadramentoCBO.py`, recusando qualquer campo de ano/data de nascimento ([ADR-003](../../wiki/decisions/ADR-003-sem-ano-de-nascimento-e-desempate-por-idade.md)).
 - [x] Motor puro em `src/motorCalculo/rankingCBO.py` cobrindo filtro A/B, filiação CBO, ROP 2.11, desaglutinação (ROP 32.4.1), tabela 40..11/10 (ROP 21.5.1), empates (ROP 19.6) e Eventos Municipais (ROP 21.4.1).
 - [x] Exportação Excel no modelo ROP 21.5.5 e resumo Markdown em `src/relatorios/geradorExcelRankingCBO.py` com sanitização de células.
 - [x] CLI `src/gerarRankingCBO.py` validando mínimo de 3 percursos (ROP 21.1.5) e bloqueando `--oficial` quando houver pendências abertas.

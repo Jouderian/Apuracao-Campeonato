@@ -2,7 +2,7 @@
 
 - **Modalidade:** Floresta / RNO
 - **Percursos no somatório final (ROP 21.1.5):** 3 (válido)
-- **Categorias CBO contempladas:** 35
+- **Categorias CBO contempladas:** 36
 - **Atletas incluídos (status OK):** 139
 - **Pendências abertas (bloqueiam `--oficial`):** 0
 
@@ -85,14 +85,14 @@
 | H Adulto B | H21B | 24081 | Moisés Alves Dos Santos | COCAP | FECORI | 17 | 20 |
 | H Adulto B | H21B | 22753 | Marcelo Da Silva Viana | COFORT | FECORI | 18 | 19 |
 | H Adulto B | H21B | 24083 | João Pedro Rodrigues Dias | COCAP | FECORI | 19 | 18 |
+| H Master A | H35A | 8638 | José Daniarly Rodrigues Januário | COqueiro | FECORI | 1 | 40 |
 | H Master B | H35B | 21979 | Diego Marreira Aires De Alencar | COFORT | FECORI | 1 | 40 |
 | H Master B | H35B | 16458 | Diogo Augusto Monte Araujo | COqueiro | FECORI | 2 | 37 |
 | H Master B | H35B | 23649 | Andson Carlos Lacerda Coutinho | CORR | FECORI | 3 | 35 |
-| H Master A | H40A | 8638 | José Daniarly Rodrigues Januário | COqueiro | FECORI | 1 | 40 |
-| H Master A | H40A | 16592 | Felipe de Moura Carvalho | COFORT | FECORI | 2 | 37 |
-| H Master A | H40A | 18409 | Francisco Ferreira da Silva Neto | COFORT | FECORI | 3 | 35 |
-| H Master A | H40A | 21971 | Ednardo Ribeiro Rocha | COqueiro | FECORI | 4 | 33 |
-| H Master A | H40A | 4457 | Ednardo Gonçalves Lima | TRILHA NORTE | FECORI | 5 | 32 |
+| H Master A | H40A | 16592 | Felipe de Moura Carvalho | COFORT | FECORI | 1 | 40 |
+| H Master A | H40A | 18409 | Francisco Ferreira da Silva Neto | COFORT | FECORI | 2 | 37 |
+| H Master A | H40A | 21971 | Ednardo Ribeiro Rocha | COqueiro | FECORI | 3 | 35 |
+| H Master A | H40A | 4457 | Ednardo Gonçalves Lima | TRILHA NORTE | FECORI | 4 | 33 |
 | H Master B | H40B | 22719 | Mário José Maia Leitão | COFORT | FECORI | 1 | 40 |
 | H Master B | H40B | 20064 | Manoel Messias Almeida da Rocha | COqueiro | FECORI | 2 | 37 |
 | H Master B | H40B | 3924 | Filipe Pereira Chaves | COqueiro | FECORI | 3 | 35 |
@@ -327,6 +327,12 @@
 | 18º | 22753 | Marcelo Da Silva Viana | COFORT | 0 | 0 | 1 | 0 | 1 | 18º / 19 | 0 | 0 | 0 | 0 | 0 | 19 |
 | 19º | 24083 | João Pedro Rodrigues Dias | COCAP | 1 | 0 | 0 | 0 | 1 | 19º / 18 | 0 | 0 | 0 | 0 | 0 | 18 |
 
+### Categoria H35A
+
+| Pos. CBO | CBO | Atleta | Clube | ES 1ª | ES 2ª | ES 3ª | ES 4ª | ES TOTAL | Resultado Class./Pontos | EM 1ª | EM 2ª | EM 3ª | EM 4ª | EM TOTAL | Pontos CBO |
+| :---: | :---: | :--- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1º | 8638 | José Daniarly Rodrigues Januário | COqueiro | ~~40~~ | 40 | 40 | 40 | 120 | 1º / 40 | 0 | 0 | 0 | 0 | 0 | 40 |
+
 ### Categoria H35B
 
 | Pos. CBO | CBO | Atleta | Clube | ES 1ª | ES 2ª | ES 3ª | ES 4ª | ES TOTAL | Resultado Class./Pontos | EM 1ª | EM 2ª | EM 3ª | EM 4ª | EM TOTAL | Pontos CBO |
@@ -339,11 +345,10 @@
 
 | Pos. CBO | CBO | Atleta | Clube | ES 1ª | ES 2ª | ES 3ª | ES 4ª | ES TOTAL | Resultado Class./Pontos | EM 1ª | EM 2ª | EM 3ª | EM 4ª | EM TOTAL | Pontos CBO |
 | :---: | :---: | :--- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1º | 8638 | José Daniarly Rodrigues Januário | COqueiro | ~~40~~ | 40 | 40 | 40 | 120 | 1º / 40 | 0 | 0 | 0 | 0 | 0 | 40 |
-| 2º | 16592 | Felipe de Moura Carvalho | COFORT | ~~32~~ | 37 | 37 | 37 | 111 | 2º / 37 | 0 | 0 | 0 | 0 | 0 | 37 |
-| 3º | 18409 | Francisco Ferreira da Silva Neto | COFORT | 37 | ~~33~~ | 35 | 36 | 108 | 3º / 35 | 0 | 0 | 0 | 0 | 0 | 35 |
-| 4º | 21971 | Ednardo Ribeiro Rocha | COqueiro | 35 | 35 | 0 | 0 | 70 | 4º / 33 | 0 | 0 | 0 | 0 | 0 | 33 |
-| 5º | 4457 | Ednardo Gonçalves Lima | TRILHA NORTE | 33 | 0 | 0 | 0 | 33 | 5º / 32 | 0 | 0 | 0 | 0 | 0 | 32 |
+| 1º | 16592 | Felipe de Moura Carvalho | COFORT | ~~32~~ | 37 | 37 | 37 | 111 | 1º / 40 | 0 | 0 | 0 | 0 | 0 | 40 |
+| 2º | 18409 | Francisco Ferreira da Silva Neto | COFORT | 37 | ~~33~~ | 35 | 36 | 108 | 2º / 37 | 0 | 0 | 0 | 0 | 0 | 37 |
+| 3º | 21971 | Ednardo Ribeiro Rocha | COqueiro | 35 | 35 | 0 | 0 | 70 | 3º / 35 | 0 | 0 | 0 | 0 | 0 | 35 |
+| 4º | 4457 | Ednardo Gonçalves Lima | TRILHA NORTE | 33 | 0 | 0 | 0 | 33 | 4º / 33 | 0 | 0 | 0 | 0 | 0 | 33 |
 
 ### Categoria H40B
 

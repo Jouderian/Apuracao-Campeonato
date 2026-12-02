@@ -67,8 +67,9 @@ def nomeArquivoPlanilhaApuracao(competicao: str = "CCO") -> str:
 
 
 def nomeArquivoEnquadramentoCBO(competicao: str = "CCO") -> str:
-    """Retorna o nome do Markdown de enquadramento etário CBO da competição."""
-    return f"enquadramentoCBO{normalizarCompeticao(competicao)}.md"
+    """Retorna o nome do Markdown unificado de enquadramento etário CBO do ano."""
+    normalizarCompeticao(competicao)
+    return "enquadramentoCBO.md"
 
 
 def nomeArquivoPlanilhaRankingCBO(competicao: str = "CCO") -> str:

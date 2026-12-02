@@ -55,6 +55,16 @@ _FAIXAS_AGLUTINADAS: dict[str, tuple[int, ...]] = {
 
 
 @dataclass(frozen=True)
+class AjusteEnquadramentoCBO:
+    """Adequação manual/formal de categoria CBO preservada em regenerações."""
+
+    cbo: int
+    categoriaEstadual: str
+    categoriaCBO: str
+    motivo: str
+
+
+@dataclass(frozen=True)
 class RegistroFiliadoPlanilha:
     """Dados mínimos lidos em memória da planilha SISCBO (nunca serializados em disco)."""
 
@@ -192,19 +202,20 @@ def _limparCelulaMarkdown(texto: str) -> str:
     return texto.replace("|", "/").replace("\r", " ").replace("\n", " ").strip()
 
 
-def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
-    """Lê e valida o Markdown `enquadramentoCBO<competicao>.md`.
-
-    Recusa colunas de dados pessoais (ADR-003), status desconhecidos, categorias CBO inválidas
-    e registros duplicados.
-    """
+def _analisarEnquadramentoCBOMarkdown(
+    textoMd: str,
+) -> tuple[list[RegistroEnquadramentoCBO], list[AjusteEnquadramentoCBO], list[ParticipacaoMunicipalCBO]]:
+    """Analisa e valida as seções de `enquadramentoCBO.md` sem aplicar sobrescritas."""
     registros: list[RegistroEnquadramentoCBO] = []
+    ajustes: list[AjusteEnquadramentoCBO] = []
     municipais: list[ParticipacaoMunicipalCBO] = []
     chavesVistas: set[tuple[int, str]] = set()
+    chavesAjustesVistas: set[tuple[int, str]] = set()
     chavesMunicipaisVistas: set[tuple[int, str]] = set()
 
     secao = "principal"
     cabecalhoPrincipalVisto = False
+    cabecalhoAjustesVisto = False
     cabecalhoMunicipalVisto = False
 
     for numLinha, linha in enumerate(textoMd.splitlines(), start=1):
@@ -214,6 +225,9 @@ def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
             if "MUNICIP" in titulo or "ROP 21.4" in titulo:
                 secao = "municipais"
                 cabecalhoMunicipalVisto = False
+            elif "AJUST" in titulo:
+                secao = "ajustes"
+                cabecalhoAjustesVisto = False
             else:
                 secao = "principal"
             continue
@@ -289,6 +303,60 @@ def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
             )
             continue
 
+        if secao == "ajustes":
+            primeiraAjuste = _normalizarIdentificador(celulas[0])
+            if not cabecalhoAjustesVisto and primeiraAjuste == "cbo":
+                _validarCabecalhoSemDadosPessoais(origem, celulas)
+                esperadasAj = ["cbo", "categoriaestadual", "categoriacbo"]
+                encontradasAj = [_normalizarIdentificador(c) for c in celulas[:3]]
+                if len(celulas) < 4 or encontradasAj != esperadasAj:
+                    raise EntradaInvalidaError(
+                        f"{origem}: cabeçalho esperado '| CBO | Categoria Estadual | Categoria CBO | Motivo / Decisão |'"
+                    )
+                cabecalhoAjustesVisto = True
+                continue
+
+            if len(celulas) < 4:
+                raise EntradaInvalidaError(
+                    f"{origem}: tabela de ajustes exige 4 colunas (CBO, Categoria Estadual, Categoria CBO, Motivo / Decisão)"
+                )
+
+            try:
+                cboAjuste = int(celulas[0])
+            except ValueError as erro:
+                raise EntradaInvalidaError(f"{origem}: CBO inválido na seção de ajustes ({celulas[0]!r})") from erro
+            if cboAjuste <= 0:
+                raise EntradaInvalidaError(f"{origem}: CBO deve ser positivo na seção de ajustes ({cboAjuste})")
+
+            catEstAjuste = celulas[1].strip()
+            catCBOAjuste = celulas[2].strip().upper()
+            motivoAjuste = celulas[3].strip()
+            if not catEstAjuste or not motivoAjuste:
+                raise EntradaInvalidaError(
+                    f"{origem}: categoria estadual e motivo/decisão são obrigatórios na seção de ajustes"
+                )
+            if not PADRAO_CATEGORIA_CBO_AB.match(catCBOAjuste):
+                raise EntradaInvalidaError(
+                    f"{origem}: categoria CBO inválida na seção de ajustes ({catCBOAjuste!r})"
+                )
+
+            chaveAjuste = (cboAjuste, _normalizarTexto(catEstAjuste))
+            if chaveAjuste in chavesAjustesVistas:
+                raise EntradaInvalidaError(
+                    f"{origem}: ajuste duplicado para CBO {cboAjuste} em {catEstAjuste!r}"
+                )
+            chavesAjustesVistas.add(chaveAjuste)
+
+            ajustes.append(
+                AjusteEnquadramentoCBO(
+                    cbo=cboAjuste,
+                    categoriaEstadual=catEstAjuste,
+                    categoriaCBO=catCBOAjuste,
+                    motivo=motivoAjuste,
+                )
+            )
+            continue
+
         # Seção de Eventos Municipais Válidos (ROP 21.4)
         primeiraMun = _normalizarIdentificador(celulas[0])
         if not cabecalhoMunicipalVisto and primeiraMun == "cbo":
@@ -338,6 +406,37 @@ def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
 
     if not cabecalhoPrincipalVisto:
         raise EntradaInvalidaError("Tabela principal '| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |' ausente")
+
+    return registros, ajustes, municipais
+
+
+def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
+    """Lê e valida o Markdown `enquadramentoCBO.md`, aplicando os ajustes manuais.
+
+    Recusa colunas de dados pessoais (ADR-003), status desconhecidos, categorias CBO inválidas
+    e registros duplicados.
+    """
+    registros, ajustes, municipais = _analisarEnquadramentoCBOMarkdown(textoMd)
+    if ajustes:
+        mapaAjustes = {(a.cbo, _normalizarTexto(a.categoriaEstadual)): a for a in ajustes}
+        registrosFinais: list[RegistroEnquadramentoCBO] = []
+        for reg in registros:
+            ajuste = mapaAjustes.get((reg.cbo, _normalizarTexto(reg.categoriaEstadual)))
+            if ajuste is not None:
+                registrosFinais.append(
+                    RegistroEnquadramentoCBO(
+                        cbo=reg.cbo,
+                        atleta=reg.atleta,
+                        clube=reg.clube,
+                        categoriaEstadual=reg.categoriaEstadual,
+                        categoriaCBO=ajuste.categoriaCBO,
+                        status="OK",
+                        observacao=f"Ajuste manual: {ajuste.motivo}",
+                    )
+                )
+            else:
+                registrosFinais.append(reg)
+        registros = registrosFinais
 
     return EnquadramentoCBO(registros=tuple(registros), municipais=tuple(municipais))
 
@@ -461,8 +560,23 @@ def gerarEnquadramentoCBOMarkdown(
     filiadosPorCbo: dict[int, RegistroFiliadoPlanilha] | None = None,
     filiadosPorNome: dict[str, list[RegistroFiliadoPlanilha]] | None = None,
     anosNascimentoOdbc: dict[int, int] | None = None,
+    textoExistente: str | None = None,
 ) -> str:
-    """Gera o conteúdo Markdown de `enquadramentoCBO<competicao>.md` sem incluir ano de nascimento."""
+    """Gera o conteúdo Markdown de `enquadramentoCBO.md` sem incluir ano de nascimento.
+
+    Quando `textoExistente` é informado, preserva registros de outros eventos do mesmo ano,
+    a seção `## Ajustes de Enquadramento CBO` (aplicando-os à tabela principal) e a seção
+    `## Eventos Municipais Válidos (ROP 21.4)`.
+    """
+    registrosExistentes: list[RegistroEnquadramentoCBO] = []
+    ajustesExistentes: list[AjusteEnquadramentoCBO] = []
+    municipaisExistentes: list[ParticipacaoMunicipalCBO] = []
+    if textoExistente:
+        registrosExistentes, ajustesExistentes, municipaisExistentes = _analisarEnquadramentoCBOMarkdown(
+            textoExistente
+        )
+    mapaAjustes = {(a.cbo, _normalizarTexto(a.categoriaEstadual)): a for a in ajustesExistentes}
+
     fichasPorCat: dict[str, list[ClassificacaoAtletaCategoria]] = resultadoApuracao["fichasPorCategoria"]
     fichasElegiveis: list[ClassificacaoAtletaCategoria] = []
     for cat in sorted(fichasPorCat.keys()):
@@ -472,7 +586,10 @@ def gerarEnquadramentoCBOMarkdown(
             if f.categoriaValidaFinal and f.pontuacaoTotal > 0:
                 fichasElegiveis.append(f)
 
-    linhasTabela: list[str] = []
+    registrosPorChave: dict[tuple[int, str], RegistroEnquadramentoCBO] = {
+        (r.cbo, _normalizarTexto(r.categoriaEstadual)): r for r in registrosExistentes
+    }
+
     for f in fichasElegiveis:
         if not f.clubeFiliadoCBO:
             catCBO = ""
@@ -511,15 +628,45 @@ def gerarEnquadramentoCBOMarkdown(
                     anoNasc = anosNascimentoOdbc.get(f.cbo)
                 catCBO, status, obs = derivarEnquadramentoPorIdade(ano, anoNasc, f.categoria)
 
-        linhasTabela.append(
-            f"| {f.cbo} | {_limparCelulaMarkdown(f.nome)} | {_limparCelulaMarkdown(f.clubeSigla)} "
-            f"| {_limparCelulaMarkdown(f.categoria)} | {catCBO} | {status} | {_limparCelulaMarkdown(obs)} |"
+        chave = (f.cbo, _normalizarTexto(f.categoria))
+        registrosPorChave[chave] = RegistroEnquadramentoCBO(
+            cbo=f.cbo,
+            atleta=f.nome,
+            clube=f.clubeSigla,
+            categoriaEstadual=f.categoria,
+            categoriaCBO=catCBO,
+            status=status,
+            observacao=obs,
         )
 
+    linhasTabela: list[str] = []
+    registrosOrdenados = sorted(
+        registrosPorChave.values(),
+        key=lambda r: (_normalizarTexto(r.categoriaEstadual), r.cbo),
+    )
+    for r in registrosOrdenados:
+        ajuste = mapaAjustes.get((r.cbo, _normalizarTexto(r.categoriaEstadual)))
+        catFinal = ajuste.categoriaCBO if ajuste is not None else r.categoriaCBO
+        statusFinal = "OK" if ajuste is not None else r.status
+        obsFinal = f"Ajuste manual: {ajuste.motivo}" if ajuste is not None else r.observacao
+        linhasTabela.append(
+            f"| {r.cbo} | {_limparCelulaMarkdown(r.atleta)} | {_limparCelulaMarkdown(r.clube)} "
+            f"| {_limparCelulaMarkdown(r.categoriaEstadual)} | {catFinal} | {statusFinal} | {_limparCelulaMarkdown(obsFinal)} |"
+        )
+
+    linhasAjustes = [
+        f"| {a.cbo} | {_limparCelulaMarkdown(a.categoriaEstadual)} | {a.categoriaCBO} | {_limparCelulaMarkdown(a.motivo)} |"
+        for a in ajustesExistentes
+    ]
+    linhasMunicipais = [
+        f"| {m.cbo} | {m.categoriaCBO} | {m.etapas[0]} | {m.etapas[1]} | {m.etapas[2]} | {m.etapas[3]} |"
+        for m in municipaisExistentes
+    ]
+
     cabecalhoDoc = [
-        f"# Enquadramento Etário CBO — {edicao} ({ano})",
+        f"# Enquadramento Etário CBO — {ano}",
         "",
-        f"Enquadramento auditável dos atletas das categorias competitivas **A** e **B** do **{edicao}** para envio ao Ranking Nacional da CBO (**ROP 21.4.3**, **21.5.4**, **32.4.1** e **ADR-013**).",
+        f"Enquadramento auditável dos atletas das categorias competitivas **A** e **B** da temporada **{ano}** (atualizado via **{edicao}**) para envio ao Ranking Nacional da CBO (**ROP 21.4.3**, **21.5.4**, **32.4.1** e **ADR-013**).",
         "",
         "- **Privacidade (ADR-003):** este arquivo registra apenas a categoria padrão CBO derivada, sem ano ou data de nascimento.",
         "- **Critério ROP 2.2/2.3 vs. 32.4.1:** atletas em categoria aglutinada fora da faixa natural recebem a faixa padrão CBO **mais próxima da idade atual dentro da aglutinada disputada**.",
@@ -528,10 +675,17 @@ def gerarEnquadramentoCBOMarkdown(
         "| :---: | :--- | :---: | :--- | :---: | :---: | :--- |",
         *linhasTabela,
         "",
+        "## Ajustes de Enquadramento CBO",
+        "",
+        "| CBO | Categoria Estadual | Categoria CBO | Motivo / Decisão |",
+        "| :---: | :--- | :---: | :--- |",
+        *linhasAjustes,
+        "",
         "## Eventos Municipais Válidos (ROP 21.4)",
         "",
         "| CBO | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |",
         "| :---: | :---: | :---: | :---: | :---: | :---: |",
+        *linhasMunicipais,
         "",
     ]
     return "\n".join(cabecalhoDoc)

@@ -83,7 +83,7 @@ Enquadramento auditável dos atletas das categorias competitivas **A** e **B** d
 | 23437 | Arthur Siébra De Sousa | COqueiro | H Juven B | H14B | OK |  |
 | 21846 | Saul Sena Ferreira | COFORT | H Juven B | H14B | OK |  |
 | 23181 | Rodrigo Furtado Da Costa | COFORT | H Juven B | H14B | OK |  |
-| 8638 | José Daniarly Rodrigues Januário | COqueiro | H Master A | H40A | OK |  |
+| 8638 | José Daniarly Rodrigues Januário | COqueiro | H Master A | H35A | OK | Ajuste manual: Escolha pessoal do atleta |
 | 16592 | Felipe de Moura Carvalho | COFORT | H Master A | H40A | OK |  |
 | 18409 | Francisco Ferreira da Silva Neto | COFORT | H Master A | H40A | OK |  |
 | 21971 | Ednardo Ribeiro Rocha | COqueiro | H Master A | H40A | OK |  |
@@ -147,6 +147,12 @@ Enquadramento auditável dos atletas das categorias competitivas **A** e **B** d
 | 22053 | Luiz Manoel Acioli Matos | COFORT | H65B | H65B | OK |  |
 | 9622 | Paulo José Figueiredo | COFORT | H70A | H70A | OK |  |
 | 6646 | Claudemir Alcântara Lima | CORR | H70B | H70B | OK | Categoria permitida pelas regras ROP 2.2/2.3 |
+
+## Ajustes de Enquadramento CBO
+
+| CBO | Categoria Estadual | Categoria CBO | Motivo / Decisão |
+| :---: | :--- | :---: | :--- |
+| 8638 | H Master A | H35A | Escolha pessoal do atleta |
 
 ## Eventos Municipais Válidos (ROP 21.4)
 
