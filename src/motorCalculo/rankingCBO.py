@@ -121,6 +121,18 @@ class ItemAuditoriaRankingCBO:
 
 
 @dataclass(frozen=True)
+class EtapaRankingCBO:
+    """Metadados descritivos de uma etapa/percurso estadual apurado no Ranking CBO."""
+
+    numero: int
+    codigoPlanilha: str
+    descricao: str
+    data: str
+    local: str
+    clubeOrganizador: str = ""
+
+
+@dataclass(frozen=True)
 class ResultadoRankingCBO:
     """Resultado completo e auditável da geração do Ranking Nacional CBO."""
 
@@ -135,6 +147,7 @@ class ResultadoRankingCBO:
     auditoria: tuple[ItemAuditoriaRankingCBO, ...]
     pendenciasAbertas: tuple[ItemAuditoriaRankingCBO, ...]
     totalAtletasOK: int
+    etapas: tuple[EtapaRankingCBO, ...] = ()
 
 
 def normalizarTextoCategoria(texto: str) -> str:
@@ -253,7 +266,19 @@ def calcularRankingCBO(
     """
     siglaComp = competicao.strip().upper()
     modalidade = MODALIDADE_POR_COMPETICAO.get(siglaComp, siglaComp)
-    numerosEtapas = tuple(sorted(int(e["numeroEtapa"]) for e in resultadoApuracao["etapas"]))
+    etapasOrdenadas = sorted(resultadoApuracao["etapas"], key=lambda e: int(e["numeroEtapa"]))
+    numerosEtapas = tuple(int(e["numeroEtapa"]) for e in etapasOrdenadas)
+    etapasResumo = tuple(
+        EtapaRankingCBO(
+            numero=int(e["numeroEtapa"]),
+            codigoPlanilha=f"ES {int(e['numeroEtapa'])}ª etapa",
+            descricao=str(e.get("descricao") or ""),
+            data=str(e.get("data") or ""),
+            local=str(e.get("local") or ""),
+            clubeOrganizador=str(e.get("clubeOrganizadorSigla") or ""),
+        )
+        for e in etapasOrdenadas
+    )
     descarteAplicado = bool(resultadoApuracao.get("descarteAplicado", False))
     percursosSomatorioFinal = max(0, len(numerosEtapas) - (1 if descarteAplicado else 0))
     validoRop2115 = percursosSomatorioFinal >= MINIMO_PERCURSOS_SOMATORIO_ROP_21_1_5
@@ -439,4 +464,5 @@ def calcularRankingCBO(
         auditoria=tuple(auditoria),
         pendenciasAbertas=tuple(pendenciasAbertas),
         totalAtletasOK=totalAtletasOK,
+        etapas=etapasResumo,
     )

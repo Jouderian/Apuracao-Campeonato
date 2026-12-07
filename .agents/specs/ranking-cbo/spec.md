@@ -77,7 +77,12 @@ Conforme a [ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-n
 ## Formato de Saída: Planilha Padronizada CBO, Detalhe ROP 21.5.5 e Relatório
 
 - **Planilha Excel (`Dados/<ano>/resultados/resultadosRankingCBO.xlsx` no CCO; `resultadosRankingCBOCCOS.xlsx` no CCOS):**
-  - Aba principal `cadastroRankingCBO` no layout padronizado de cadastro de resultados da CBO:
+  - Primeira aba `descritivoEtapas`: apresenta o descritivo cronológico das etapas/percursos que compõem os resultados das demais abas:
+    - Linha 1 (`A1:F1` mesclado): `Descritivo das Etapas — {edicaoRomana} {nomeCompeticao}` (com o sufixo ` — RASCUNHO (NÃO OFICIAL)` no modo rascunho ou com pendências abertas; sem o sufixo em `--oficial` aprovado).
+    - Linha 2 (`A2:F2` mesclado): subtítulo com modalidade, ano, quantidade de etapas realizadas, percursos no somatório final (**ROP 21.1.5**) e indicação de descarte.
+    - Linha 4 (cabeçalho) e linhas 5+ (uma por etapa): `Etapa`, `Coluna nos Resultados`, `Data` (formato `DD/MM/AAAA`), `Local`, `Descrição`, `Clube Organizador`, referenciando explicitamente cada coluna `ES 1ª etapa`..`ES Nª etapa` da aba `detalheROP2155`.
+    - Notas finais abaixo da tabela indicando a referência às abas `detalheROP2155` e `cadastroRankingCBO` e a situação dos Eventos Municipais (`EM 1ª` a `4ª etapa`).
+  - Aba `cadastroRankingCBO` no layout padronizado de cadastro de resultados da CBO:
     - Linha 1 (`B1:G1`): `Planilha para Cadastro de Resultado Ranking\nEstadual Floresta` (CCO) ou `Planilha para Cadastro de Resultado Ranking\nEstadual Sprint` (CCOS), com a logo da **FECORI** em `A1:A2` (esquerda) e a logo da **CBO** em `H1:H2` (direita).
     - Linha 2 (`B2:G2`): `{edicaoRomana} {nomeCompeticao}` (ex.: `XX Campeonato Cearense de Orientação`).
     - Linha 3 (`A3:H3`): `Categoria\nRegional`, `Categoria\nNacional`, `CBO`, `Atleta`, `Clube`, `Federação`, `Class.`, `Pontos\nRanking`.
@@ -86,10 +91,10 @@ Conforme a [ADR-013](../../wiki/decisions/ADR-013-enquadramento-cbo-sem-ano-de-n
   - Aba auxiliar `auditoriaPendencias` listando todos os registros com status diferente de `OK` e o motivo normativo.
   - Todas as abas são geradas com as linhas de grade ocultas (`showGridLines = False`).
   - Todas as células textuais vindas de fontes externas passam por sanitização contra injeção de fórmulas (`sanitizarCelulaExcel`, conforme [`code-standards.md`](../../rules/code-standards.md)).
-- **Resumo Markdown (`Dados/<ano>/resultados/resultadosRankingCBO.md` no CCO; `resultadosRankingCBOCCOS.md` no CCOS):** espelho legível com a tabela padronizada de 8 colunas (`Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking`), o detalhamento por etapa (**ROP 21.5.5**) e a seção `## Auditoria e Pendências`.
+- **Resumo Markdown (`Dados/<ano>/resultados/resultadosRankingCBO.md` no CCO; `resultadosRankingCBOCCOS.md` no CCOS):** espelho legível com a seção `## Descritivo das Etapas`, a tabela padronizada de 8 colunas (`Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking`), o detalhamento por etapa (**ROP 21.5.5**) e a seção `## Auditoria e Pendências`.
 - **Modos de execução da CLI (`src/gerarRankingCBO.py`):**
-  - Padrão (rascunho): gera a planilha e o Markdown sinalizando todas as pendências no terminal e na aba `auditoriaPendencias`, mantendo ` — RASCUNHO (NÃO OFICIAL)` em `detalheROP2155!A1` e no título do Markdown.
-  - `--oficial`: **recusa** a geração se houver qualquer atleta elegível A/B com status `PENDENTE_SISCBO` ou `PENDENTE_FECORI`, se o campeonato tiver menos de 3 percursos no somatório final (**ROP 21.1.5**) ou se faltar `enquadramentoCBO.md`; quando aprovado sem pendências, gera `detalheROP2155!A1` sem o sufixo ` — RASCUNHO (NÃO OFICIAL)`.
+  - Padrão (rascunho): gera a planilha e o Markdown sinalizando todas as pendências no terminal e na aba `auditoriaPendencias`, mantendo ` — RASCUNHO (NÃO OFICIAL)` em `descritivoEtapas!A1`, `detalheROP2155!A1` e no título do Markdown.
+  - `--oficial`: **recusa** a geração se houver qualquer atleta elegível A/B com status `PENDENTE_SISCBO` ou `PENDENTE_FECORI`, se o campeonato tiver menos de 3 percursos no somatório final (**ROP 21.1.5**) ou se faltar `enquadramentoCBO.md`; quando aprovado sem pendências, gera `descritivoEtapas!A1` e `detalheROP2155!A1` sem o sufixo ` — RASCUNHO (NÃO OFICIAL)`.
 
 ## Arquitetura Prevista (Clean Architecture)
 

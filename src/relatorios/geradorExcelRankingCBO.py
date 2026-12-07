@@ -10,6 +10,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from src.motorCalculo.rankingCBO import (
+    EtapaRankingCBO,
     LinhaRankingCBO,
     ResultadoRankingCBO,
     chaveOrdenacaoCategoriaCBO,
@@ -43,6 +44,50 @@ def _rotuloModalidadePlanilha(competicao: str) -> str:
     return "Estadual Sprint" if competicao.strip().upper() == "CCOS" else "Estadual Floresta"
 
 
+def _formatarDataBR(data: str) -> str:
+    """Converte data ISO (`YYYY-MM-DD`) para `DD/MM/AAAA`, retornando `-` quando vazia."""
+    limpa = data.strip()
+    if not limpa:
+        return "-"
+    partes = limpa.split("-")
+    if (
+        len(partes) == 3
+        and len(partes[0]) == 4
+        and len(partes[1]) == 2
+        and len(partes[2]) == 2
+        and all(p.isdigit() for p in partes)
+        and 1 <= int(partes[1]) <= 12
+        and 1 <= int(partes[2]) <= 31
+    ):
+        return f"{partes[2]}/{partes[1]}/{partes[0]}"
+    return limpa
+
+
+def _resolverEtapasDescritivas(resultado: ResultadoRankingCBO) -> tuple[EtapaRankingCBO, ...]:
+    """Retorna os metadados das etapas do resultado ou um fallback pelos números das etapas."""
+    if resultado.etapas:
+        return resultado.etapas
+    return tuple(
+        EtapaRankingCBO(
+            numero=n,
+            codigoPlanilha=f"ES {n}ª etapa",
+            descricao="",
+            data="",
+            local="",
+            clubeOrganizador="",
+        )
+        for n in resultado.numerosEtapas
+    )
+
+
+def _possuiEventosMunicipais(resultado: ResultadoRankingCBO) -> bool:
+    return any(
+        item.emTotal > 0
+        for linhas in resultado.linhasPorCategoria.values()
+        for item in linhas
+    )
+
+
 def gerarPlanilhaRankingCBO(
     edicao: str,
     resultado: ResultadoRankingCBO,
@@ -53,7 +98,7 @@ def gerarPlanilhaRankingCBO(
     caminhoLogoFecori: str | None = None,
     caminhoLogoCbo: str | None = None,
 ) -> None:
-    """Gera o Excel com abas `cadastroRankingCBO` (layout padrão CBO), `detalheROP2155` e `auditoriaPendencias`."""
+    """Gera o Excel com abas `descritivoEtapas`, `cadastroRankingCBO` (layout padrão CBO), `detalheROP2155` e `auditoriaPendencias`."""
     wb = Workbook()
 
     fonteTituloGrande = Font(name="Calibri", size=13, bold=True, color="000000")
@@ -78,16 +123,97 @@ def gerarPlanilhaRankingCBO(
     )
 
     categoriasOrdenadas = sorted(resultado.linhasPorCategoria.keys(), key=chaveOrdenacaoCategoriaCBO)
+    sufixo = "" if (oficial and not resultado.pendenciasAbertas) else " — RASCUNHO (NÃO OFICIAL)"
+    tituloEdicao = sanitizarCelulaExcel(nomeCompeticao or edicao)
+    etapasDescritivas = _resolverEtapasDescritivas(resultado)
 
-    # 1. Aba principal: cadastroRankingCBO (layout padronizado de cadastro da CBO)
-    wsCadastro = wb.active
-    if not isinstance(wsCadastro, Worksheet):
+    # 1. Primeira aba: descritivoEtapas (quando e onde ocorreu cada etapa dos resultados)
+    wsEtapas = wb.active
+    if not isinstance(wsEtapas, Worksheet):
         raise RuntimeError("A planilha nova deveria abrir com uma aba de dados.")
-    wsCadastro.title = "cadastroRankingCBO"
+    wsEtapas.title = "descritivoEtapas"
+    wsEtapas.views.sheetView[0].showGridLines = False
+
+    wsEtapas["A1"] = sanitizarCelulaExcel(f"Descritivo das Etapas — {tituloEdicao}{sufixo}")
+    wsEtapas.merge_cells("A1:F1")
+    wsEtapas["A1"].font = fonteTitulo
+    wsEtapas["A1"].alignment = Alignment(horizontal="left", vertical="center")
+    wsEtapas.row_dimensions[1].height = 26
+
+    textoDescarte = "com 1 descarte" if resultado.descarteAplicado else "sem descarte"
+    wsEtapas["A2"] = (
+        f"Modalidade: {resultado.modalidade} | Ano: {resultado.ano} | "
+        f"Etapas realizadas: {len(etapasDescritivas)} | "
+        f"Percursos no somatório final (ROP 21.1.5): {resultado.percursosSomatorioFinal} ({textoDescarte})"
+    )
+    wsEtapas.merge_cells("A2:F2")
+    wsEtapas["A2"].font = fonteSubtitulo
+    wsEtapas["A2"].alignment = Alignment(horizontal="left", vertical="center")
+    wsEtapas.row_dimensions[2].height = 18
+
+    cabEtapas = ["Etapa", "Coluna nos Resultados", "Data", "Local", "Descrição", "Clube Organizador"]
+    wsEtapas.row_dimensions[4].height = 26
+    for col, tituloCol in enumerate(cabEtapas, start=1):
+        celCab = wsEtapas.cell(row=4, column=col, value=tituloCol)
+        celCab.font = fonteCabecalho
+        celCab.fill = preenchimentoCabecalho
+        celCab.border = bordaFina
+        celCab.alignment = Alignment(
+            horizontal="left" if col in (4, 5) else "center",
+            vertical="center",
+            wrap_text=True,
+        )
+
+    linhaEtapa = 5
+    for etapaDesc in etapasDescritivas:
+        dataTxt = _formatarDataBR(etapaDesc.data)
+        valoresEtapa: list[str] = [
+            f"{etapaDesc.numero}ª etapa",
+            sanitizarCelulaExcel(etapaDesc.codigoPlanilha),
+            "-" if dataTxt == "-" else sanitizarCelulaExcel(dataTxt),
+            sanitizarCelulaExcel(etapaDesc.local) if etapaDesc.local.strip() else "-",
+            sanitizarCelulaExcel(etapaDesc.descricao) if etapaDesc.descricao.strip() else "-",
+            sanitizarCelulaExcel(etapaDesc.clubeOrganizador) if etapaDesc.clubeOrganizador.strip() else "-",
+        ]
+        for col, valEtapa in enumerate(valoresEtapa, start=1):
+            cel = wsEtapas.cell(row=linhaEtapa, column=col, value=valEtapa)
+            cel.font = fonteNormal
+            cel.border = bordaFina
+            if (linhaEtapa - 5) % 2 == 1:
+                cel.fill = preenchimentoZebra
+            cel.alignment = Alignment(
+                horizontal="left" if col in (4, 5) else "center",
+                vertical="center",
+            )
+        linhaEtapa += 1
+
+    linhaNota = linhaEtapa + 1
+    wsEtapas.cell(
+        row=linhaNota,
+        column=1,
+        value="Referência: as colunas ES na aba detalheROP2155 correspondem às etapas descritas acima; o resultado consolidado consta na aba cadastroRankingCBO.",
+    )
+    wsEtapas.merge_cells(start_row=linhaNota, start_column=1, end_row=linhaNota, end_column=6)
+    wsEtapas.cell(row=linhaNota, column=1).font = fonteSubtitulo
+
+    notaEm = (
+        "Eventos Municipais (EM 1ª a 4ª etapa): pontuação computada conforme ROP 21.4.1 (5 pontos por etapa, teto de 20 pontos)."
+        if _possuiEventosMunicipais(resultado)
+        else "Eventos Municipais (EM 1ª a 4ª etapa): não houve eventos municipais válidos computados nesta edição."
+    )
+    wsEtapas.cell(row=linhaNota + 1, column=1, value=notaEm)
+    wsEtapas.merge_cells(start_row=linhaNota + 1, start_column=1, end_row=linhaNota + 1, end_column=6)
+    wsEtapas.cell(row=linhaNota + 1, column=1).font = fonteSubtitulo
+
+    largurasEtapas = {1: 12, 2: 22, 3: 14, 4: 34, 5: 48, 6: 20}
+    for col, largura in largurasEtapas.items():
+        wsEtapas.column_dimensions[get_column_letter(col)].width = largura
+
+    # 2. Aba principal: cadastroRankingCBO (layout padronizado de cadastro da CBO)
+    wsCadastro = wb.create_sheet(title="cadastroRankingCBO")
     wsCadastro.views.sheetView[0].showGridLines = False
 
     tituloModalidade = f"Planilha para Cadastro de Resultado Ranking\n{_rotuloModalidadePlanilha(resultado.competicao)}"
-    tituloEdicao = sanitizarCelulaExcel(nomeCompeticao or edicao)
 
     wsCadastro["B1"] = tituloModalidade
     wsCadastro.merge_cells("B1:G1")
@@ -167,10 +293,9 @@ def gerarPlanilhaRankingCBO(
     for col, largura in largurasCadastro.items():
         wsCadastro.column_dimensions[get_column_letter(col)].width = largura
 
-    # 2. Aba detalhada: detalheROP2155 (memória de cálculo completa por etapa, ROP 21.5.5)
+    # 3. Aba detalhada: detalheROP2155 (memória de cálculo completa por etapa, ROP 21.5.5)
     ws = wb.create_sheet(title="detalheROP2155")
     ws.views.sheetView[0].showGridLines = False
-    sufixo = "" if (oficial and not resultado.pendenciasAbertas) else " — RASCUNHO (NÃO OFICIAL)"
     ws["A1"] = f"Ranking Nacional CBO — {edicao} ({resultado.ano}) — {resultado.modalidade}{sufixo}"
     ws["A1"].font = fonteTitulo
     ws["A2"] = (
@@ -276,7 +401,7 @@ def gerarPlanilhaRankingCBO(
         else:
             ws.column_dimensions[get_column_letter(col)].width = 12
 
-    # 3. Aba auxiliar: auditoriaPendencias
+    # 4. Aba auxiliar: auditoriaPendencias
     wsAud = wb.create_sheet(title="auditoriaPendencias")
     wsAud.views.sheetView[0].showGridLines = False
     wsAud["A1"] = f"Auditoria e Pendências — {edicao} ({resultado.ano})"
@@ -336,11 +461,26 @@ def gerarResumoMarkdownRankingCBO(
         f"- **Atletas incluídos (status OK):** {resultado.totalAtletasOK}",
         f"- **Pendências abertas (bloqueiam `--oficial`):** {len(resultado.pendenciasAbertas)}",
         "",
+        "## Descritivo das Etapas",
+        "",
+        "| Etapa | Coluna nos Resultados | Data | Local | Descrição | Clube Organizador |",
+        "| :---: | :---: | :---: | :--- | :--- | :---: |",
+    ]
+    for etapaDesc in _resolverEtapasDescritivas(resultado):
+        locTxt = _celulaMarkdown(etapaDesc.local) if etapaDesc.local.strip() else "-"
+        descTxt = _celulaMarkdown(etapaDesc.descricao) if etapaDesc.descricao.strip() else "-"
+        orgTxt = _celulaMarkdown(etapaDesc.clubeOrganizador) if etapaDesc.clubeOrganizador.strip() else "-"
+        linhas.append(
+            f"| {etapaDesc.numero}ª etapa | {_celulaMarkdown(etapaDesc.codigoPlanilha)} | {_celulaMarkdown(_formatarDataBR(etapaDesc.data))} "
+            f"| {locTxt} | {descTxt} | {orgTxt} |"
+        )
+    linhas.extend([
+        "",
         "## Cadastro de Resultado Ranking",
         "",
         "| Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking |",
         "| :--- | :---: | :---: | :--- | :--- | :---: | :---: | :---: |",
-    ]
+    ])
 
     for catCBO in categoriasOrdenadas:
         for item in resultado.linhasPorCategoria[catCBO]:
