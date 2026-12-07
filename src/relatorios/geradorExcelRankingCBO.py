@@ -33,7 +33,7 @@ def _textoPontos(valor: Decimal) -> str:
 
 
 def _celulaMarkdown(texto: str) -> str:
-    return texto.replace("|", "/").replace("\r", " ").replace("\n", " ").strip()
+    return " ".join(texto.replace("|", "/").splitlines()).strip()
 
 
 def _formatarResultadoClassPontos(linha: LinhaRankingCBO) -> str:
