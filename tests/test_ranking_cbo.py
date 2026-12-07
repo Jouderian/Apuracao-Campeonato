@@ -678,6 +678,31 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
         # Confere que o resultado serializável de resumo não contém 4 dígitos de nascimento no texto
         self.assertNotIn("yearofbirth", json.dumps(res.totalAtletasOK))
 
+    def test_sanitizacao_quebra_linha_unicode_markdown(self):
+        texto = "0\x850"
+        ficha = _ficha(501, texto, "H Adulto A", {1: Decimal("40"), 2: Decimal("40"), 3: Decimal("40")}, 1)
+        enq = EnquadramentoCBO(registros=(RegistroEnquadramentoCBO(501, texto, texto, "H Adulto A", "H21A", "OK"),))
+        res = calcularRankingCBO(
+            2026,
+            "CCO",
+            {
+                "etapas": [
+                    {"numeroEtapa": 1, "data": "2026-05-31", "local": texto, "descricao": texto, "clubeOrganizadorSigla": texto},
+                    {"numeroEtapa": 2},
+                    {"numeroEtapa": 3},
+                ],
+                "descarteAplicado": False,
+                "fichasPorCategoria": {"H Adulto A": [ficha]},
+            },
+            enq,
+        )
+        md = gerarResumoMarkdownRankingCBO("XX CCO", res)
+        for linha in md.splitlines():
+            if linha.startswith("| 1ª etapa |"):
+                self.assertEqual(linha.count("|"), 7)
+            if linha.startswith("| 1º | 501 |"):
+                self.assertEqual(linha.count("|"), 16)
+
 
 if TEM_HYPOTHESIS:
     class TestPropriedadesRankingCBO(unittest.TestCase):
