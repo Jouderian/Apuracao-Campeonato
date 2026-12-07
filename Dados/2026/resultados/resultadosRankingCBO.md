@@ -6,6 +6,15 @@
 - **Atletas incluídos (status OK):** 139
 - **Pendências abertas (bloqueiam `--oficial`):** 0
 
+## Descritivo das Etapas
+
+| Etapa | Coluna nos Resultados | Data | Local | Descrição | Clube Organizador |
+| :---: | :---: | :---: | :--- | :--- | :---: |
+| 1ª etapa | ES 1ª etapa | 31/05/2026 | Morro Branco - Beberibe - CE | 1a. Etapa do XX Campeonato Cearense de Orientação | COqueiro |
+| 2ª etapa | ES 2ª etapa | 28/06/2026 | Água Verde - Guaiúba | 2ª Etapa do XX Campeonato Cearense de Orientação | COFORT |
+| 3ª etapa | ES 3ª etapa | 30/08/2026 | UFC - CAMPUS DO PICI | 3ª Etapa do XX Campeonato Cearense de Orientação | COCAP |
+| 4ª etapa | ES 4ª etapa | 08/11/2026 | Fazenda Tupuiú | 4ª Etapa do XX Campeonato Cearense de Orientação | COFORT |
+
 ## Cadastro de Resultado Ranking
 
 | Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking |

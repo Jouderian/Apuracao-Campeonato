@@ -451,7 +451,24 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
             2026,
             "CCO",
             {
-                "etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}, {"numeroEtapa": 3}, {"numeroEtapa": 4}],
+                "etapas": [
+                    {
+                        "numeroEtapa": 1,
+                        "data": "2026-05-31",
+                        "local": "=LOCAL",
+                        "descricao": "+DESC",
+                        "clubeOrganizadorSigla": "-ORG",
+                    },
+                    {
+                        "numeroEtapa": 2,
+                        "data": "2026-06-28",
+                        "local": "Guaiúba",
+                        "descricao": "2ª Etapa",
+                        "clubeOrganizadorSigla": "COFORT",
+                    },
+                    {"numeroEtapa": 3},
+                    {"numeroEtapa": 4},
+                ],
                 "descarteAplicado": True,
                 "fichasPorCategoria": {"H Adulto A": [ficha]},
             },
@@ -469,9 +486,34 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
                 caminhoLogoCbo=os.path.join(PASTA_DADOS, "brasoes", "CBO.png"),
             )
             wb = load_workbook(caminhoXlsx)
-            self.assertEqual(wb.sheetnames, ["cadastroRankingCBO", "detalheROP2155", "auditoriaPendencias"])
+            self.assertEqual(
+                wb.sheetnames,
+                ["descritivoEtapas", "cadastroRankingCBO", "detalheROP2155", "auditoriaPendencias"],
+            )
+            assert wb.active is not None
+            self.assertEqual(wb.active.title, "descritivoEtapas")
             for aba in wb.sheetnames:
                 self.assertFalse(wb[aba].views.sheetView[0].showGridLines, msg=aba)
+
+            wsEt = wb["descritivoEtapas"]
+            self.assertIn("— RASCUNHO (NÃO OFICIAL)", str(wsEt["A1"].value or ""))
+            cabEt = [wsEt.cell(row=4, column=c).value for c in range(1, 7)]
+            self.assertEqual(
+                cabEt,
+                ["Etapa", "Coluna nos Resultados", "Data", "Local", "Descrição", "Clube Organizador"],
+            )
+            self.assertEqual(
+                [wsEt.cell(row=5, column=c).value for c in range(1, 7)],
+                ["1ª etapa", "ES 1ª etapa", "31/05/2026", "'=LOCAL", "'+DESC", "'-ORG"],
+            )
+            self.assertEqual(
+                [wsEt.cell(row=6, column=c).value for c in range(1, 7)],
+                ["2ª etapa", "ES 2ª etapa", "28/06/2026", "Guaiúba", "2ª Etapa", "COFORT"],
+            )
+            self.assertEqual(
+                [wsEt.cell(row=7, column=c).value for c in range(1, 7)],
+                ["3ª etapa", "ES 3ª etapa", "-", "-", "-", "-"],
+            )
 
             wsCad = wb["cadastroRankingCBO"]
             self.assertEqual(len(wsCad._images), 2)
@@ -520,6 +562,7 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
                 nomeCompeticao="XX Campeonato Cearense de Orientação",
             )
             wbOficial = load_workbook(caminhoOficial)
+            self.assertNotIn("RASCUNHO", str(wbOficial["descritivoEtapas"]["A1"].value or ""))
             self.assertNotIn("RASCUNHO", str(wbOficial["detalheROP2155"]["A1"].value or ""))
             wbOficial.close()
 
@@ -536,6 +579,9 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
             res,
             nomeCompeticao="XX Campeonato Cearense de Orientação",
         )
+        self.assertIn("## Descritivo das Etapas", md)
+        self.assertIn("| Etapa | Coluna nos Resultados | Data | Local | Descrição | Clube Organizador |", md)
+        self.assertIn("| 1ª etapa | ES 1ª etapa | 31/05/2026 | =LOCAL | +DESC | -ORG |", md)
         self.assertIn(
             "| Categoria Regional | Categoria Nacional | CBO | Atleta | Clube | Federação | Class. | Pontos Ranking |",
             md,
@@ -561,6 +607,16 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
         res = calcularRankingCBO(2026, "CCO", apuracao, enq, federacaoPorClube=federacaoPorClube)
         self.assertTrue(res.validoRop2115)
         self.assertEqual(res.percursosSomatorioFinal, 3)
+        self.assertEqual(len(res.etapas), 4)
+        self.assertEqual(
+            [(e.numero, e.data, e.local) for e in res.etapas],
+            [
+                (1, "2026-05-31", "Morro Branco - Beberibe - CE"),
+                (2, "2026-06-28", "Água Verde - Guaiúba"),
+                (3, "2026-08-30", "UFC - CAMPUS DO PICI"),
+                (4, "2026-11-08", "Fazenda Tupuiú"),
+            ],
+        )
         self.assertEqual(res.totalAtletasOK, 139)
         self.assertEqual(res.pendenciasAbertas, ())
         self.assertEqual([(a.cbo, a.status) for a in res.auditoria], [(117045, "EXCLUIDO_NAO_FILIADO")])
@@ -599,6 +655,21 @@ class TestRelatoriosEIntegracao2026(unittest.TestCase):
         self.assertEqual(cli.returncode, 0)
         self.assertIn("0 pendência(s)", cli.stdout)
 
+        wbGerado = load_workbook(os.path.join(PASTA_DADOS, "2026", "resultados", "resultadosRankingCBO.xlsx"))
+        self.assertEqual(wbGerado.sheetnames[0], "descritivoEtapas")
+        wsEtapasGerado = wbGerado["descritivoEtapas"]
+        self.assertNotIn("RASCUNHO", str(wsEtapasGerado["A1"].value or ""))
+        self.assertEqual(
+            [(wsEtapasGerado.cell(row=r, column=2).value, wsEtapasGerado.cell(row=r, column=3).value, wsEtapasGerado.cell(row=r, column=4).value) for r in range(5, 9)],
+            [
+                ("ES 1ª etapa", "31/05/2026", "Morro Branco - Beberibe - CE"),
+                ("ES 2ª etapa", "28/06/2026", "Água Verde - Guaiúba"),
+                ("ES 3ª etapa", "30/08/2026", "UFC - CAMPUS DO PICI"),
+                ("ES 4ª etapa", "08/11/2026", "Fazenda Tupuiú"),
+            ],
+        )
+        wbGerado.close()
+
         # Garantia LGPD: arquivo versionado não contém anoNascimento nem dados pessoais
         with open(arqEnq, encoding="utf-8") as fh:
             textoEnq = fh.read().lower()
@@ -621,10 +692,26 @@ if TEM_HYPOTHESIS:
             res = calcularRankingCBO(
                 2026,
                 "CCO",
-                {"etapas": [{"numeroEtapa": 1}, {"numeroEtapa": 2}, {"numeroEtapa": 3}], "descarteAplicado": False, "fichasPorCategoria": {"H Adulto A": [ficha]}},
+                {
+                    "etapas": [
+                        {
+                            "numeroEtapa": 1,
+                            "data": "2026-05-31",
+                            "local": limpo,
+                            "descricao": limpo,
+                            "clubeOrganizadorSigla": limpo,
+                        },
+                        {"numeroEtapa": 2},
+                        {"numeroEtapa": 3},
+                    ],
+                    "descarteAplicado": False,
+                    "fichasPorCategoria": {"H Adulto A": [ficha]},
+                },
                 enq,
             )
             md = gerarResumoMarkdownRankingCBO("XX CCO", res)
             for linha in md.splitlines():
+                if linha.startswith("| 1ª etapa |"):
+                    self.assertEqual(linha.count("|"), 7)
                 if linha.startswith("| 1º | 501 |"):
                     self.assertEqual(linha.count("|"), 16)
