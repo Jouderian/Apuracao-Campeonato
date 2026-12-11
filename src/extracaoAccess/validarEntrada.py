@@ -72,16 +72,18 @@ def nomeArquivoEnquadramentoCBO(competicao: str = "CCO") -> str:
     return "enquadramentoCBO.md"
 
 
-def nomeArquivoPlanilhaRankingCBO(competicao: str = "CCO") -> str:
-    """Retorna o nome da planilha Excel de envio ao Ranking Nacional CBO."""
-    sigla = normalizarCompeticao(competicao)
-    return "resultadosRankingCBO.xlsx" if sigla == "CCO" else f"resultadosRankingCBO{sigla}.xlsx"
+def nomeArquivoPlanilhaRankingCBO(competicao: str | None = None) -> str:
+    """Retorna o nome da planilha Excel anual unificada de envio ao Ranking Nacional CBO."""
+    if competicao is not None:
+        normalizarCompeticao(competicao)
+    return "resultadosRankingCBO.xlsx"
 
 
-def nomeArquivoResumoRankingCBO(competicao: str = "CCO") -> str:
-    """Retorna o nome do resumo Markdown do Ranking Nacional CBO."""
-    sigla = normalizarCompeticao(competicao)
-    return "resultadosRankingCBO.md" if sigla == "CCO" else f"resultadosRankingCBO{sigla}.md"
+def nomeArquivoResumoRankingCBO(competicao: str | None = None) -> str:
+    """Retorna o nome do resumo Markdown anual unificado do Ranking Nacional CBO."""
+    if competicao is not None:
+        normalizarCompeticao(competicao)
+    return "resultadosRankingCBO.md"
 
 
 def extrairCompeticaoDoArquivoExtraido(nomeArquivo: str) -> str | None:

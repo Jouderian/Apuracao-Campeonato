@@ -25,6 +25,7 @@ from src.motorCalculo.pontuacao import (
 )
 from src.motorCalculo.rankingCBO import (
     EnquadramentoCBO,
+    EtapaMunicipalCBO,
     PADRAO_CATEGORIA_CBO_AB,
     ParticipacaoMunicipalCBO,
     RegistroEnquadramentoCBO,
@@ -42,6 +43,8 @@ _CAMPOS_PROIBIDOS_ENQUADRAMENTO: frozenset[str] = CAMPOS_PROIBIDOS | frozenset({
     "validadeseguro",
     "atualizacaodados",
 })
+_CAMPOS_PROIBIDOS_PALAVRA_EXATA: frozenset[str] = frozenset({"idade", "age", "rg", "cep", "zip", "phone", "street"})
+_CAMPOS_PROIBIDOS_SUBSTRING: frozenset[str] = _CAMPOS_PROIBIDOS_ENQUADRAMENTO - _CAMPOS_PROIBIDOS_PALAVRA_EXATA
 
 _FAIXAS_AGLUTINADAS: dict[str, tuple[int, ...]] = {
     "INFANT": (12,),
@@ -191,40 +194,76 @@ def _validarTextoCelula(origem: str, texto: str) -> str:
 def _validarCabecalhoSemDadosPessoais(origem: str, celulas: list[str]) -> None:
     for cel in celulas:
         ident = _normalizarIdentificador(cel)
-        for proibido in _CAMPOS_PROIBIDOS_ENQUADRAMENTO:
-            if proibido in ident:
-                raise EntradaInvalidaError(
-                    f"{origem}: coluna proibida detectada ({cel!r}); ADR-003 veda dados pessoais/idade no Markdown"
-                )
+        palavras = set(re.findall(r"[a-z0-9]+", _normalizarTexto(cel).lower()))
+        if (
+            ident in _CAMPOS_PROIBIDOS_ENQUADRAMENTO
+            or bool(palavras & _CAMPOS_PROIBIDOS_ENQUADRAMENTO)
+            or any(proibido in ident for proibido in _CAMPOS_PROIBIDOS_SUBSTRING)
+        ):
+            raise EntradaInvalidaError(
+                f"{origem}: coluna proibida detectada ({cel!r}); ADR-003 veda dados pessoais/idade no Markdown"
+            )
 
 
 def _limparCelulaMarkdown(texto: str) -> str:
     return texto.replace("|", "/").replace("\r", " ").replace("\n", " ").strip()
 
 
+def _validarModalidadeMunicipal(texto: str, origem: str) -> str:
+    mod = _normalizarTexto(texto)
+    if mod not in ("FLORESTA", "SPRINT"):
+        raise EntradaInvalidaError(
+            f"{origem}: modalidade municipal inválida ({texto!r}; esperado 'FLORESTA' ou 'SPRINT')"
+        )
+    return mod
+
+
+def _parseNumeroEtapaMunicipal(texto: str, origem: str) -> int:
+    m = re.match(r"^\s*(\d+)(?:\s*[ªa°o]?\s*(?:etapa)?)?\s*$", texto, re.IGNORECASE)
+    if not m:
+        raise EntradaInvalidaError(f"{origem}: número de etapa municipal inválido ({texto!r})")
+    num = int(m.group(1))
+    if not 1 <= num <= 4:
+        raise EntradaInvalidaError(f"{origem}: etapa municipal deve ser de 1 a 4 (recebido {num})")
+    return num
+
+
 def _analisarEnquadramentoCBOMarkdown(
     textoMd: str,
-) -> tuple[list[RegistroEnquadramentoCBO], list[AjusteEnquadramentoCBO], list[ParticipacaoMunicipalCBO]]:
+) -> tuple[
+    list[RegistroEnquadramentoCBO],
+    list[AjusteEnquadramentoCBO],
+    list[ParticipacaoMunicipalCBO],
+    list[EtapaMunicipalCBO],
+]:
     """Analisa e valida as seções de `enquadramentoCBO.md` sem aplicar sobrescritas."""
     registros: list[RegistroEnquadramentoCBO] = []
     ajustes: list[AjusteEnquadramentoCBO] = []
     municipais: list[ParticipacaoMunicipalCBO] = []
+    etapasMunicipais: list[EtapaMunicipalCBO] = []
     chavesVistas: set[tuple[int, str]] = set()
     chavesAjustesVistas: set[tuple[int, str]] = set()
-    chavesMunicipaisVistas: set[tuple[int, str]] = set()
+    chavesMunicipaisVistas: set[tuple[str, int, str]] = set()
+    chavesEtapasMunVistas: set[tuple[str, int]] = set()
 
     secao = "principal"
     cabecalhoPrincipalVisto = False
     cabecalhoAjustesVisto = False
     cabecalhoMunicipalVisto = False
+    cabecalhoEtapasMunVisto = False
+    mapaColunasMun: dict[str, int] = {}
 
     for numLinha, linha in enumerate(textoMd.splitlines(), start=1):
         limpa = linha.strip()
         if limpa.startswith("## "):
             titulo = _normalizarTexto(limpa[3:])
-            if "MUNICIP" in titulo or "ROP 21.4" in titulo:
+            if "ETAPAS" in titulo and "MUNICIP" in titulo:
+                secao = "etapasMunicipais"
+                cabecalhoEtapasMunVisto = False
+            elif "MUNICIP" in titulo or "ROP 21.4" in titulo:
                 secao = "municipais"
                 cabecalhoMunicipalVisto = False
+                mapaColunasMun = {}
             elif "AJUST" in titulo:
                 secao = "ajustes"
                 cabecalhoAjustesVisto = False
@@ -357,29 +396,100 @@ def _analisarEnquadramentoCBOMarkdown(
             )
             continue
 
+        if secao == "etapasMunicipais":
+            identsEtMun = [_normalizarIdentificador(c) for c in celulas]
+            if not cabecalhoEtapasMunVisto and identsEtMun[0] == "modalidade":
+                _validarCabecalhoSemDadosPessoais(origem, celulas)
+                esperadasEtMun = ["modalidade", "etapa", "data", "local", "descricao", "clubeorganizador"]
+                if len(celulas) < 5 or identsEtMun[:5] != esperadasEtMun[:5]:
+                    raise EntradaInvalidaError(
+                        f"{origem}: cabeçalho esperado '| Modalidade | Etapa | Data | Local | Descrição | Clube Organizador |'"
+                    )
+                if len(celulas) >= 6 and identsEtMun[5] != esperadasEtMun[5]:
+                    raise EntradaInvalidaError(
+                        f"{origem}: cabeçalho esperado '| Modalidade | Etapa | Data | Local | Descrição | Clube Organizador |'"
+                    )
+                cabecalhoEtapasMunVisto = True
+                continue
+
+            if len(celulas) < 5:
+                raise EntradaInvalidaError(
+                    f"{origem}: tabela de etapas municipais exige ao menos 5 colunas (Modalidade, Etapa, Data, Local, Descrição)"
+                )
+
+            modEt = _validarModalidadeMunicipal(celulas[0], origem)
+            numEt = _parseNumeroEtapaMunicipal(celulas[1], origem)
+            dataEt = celulas[2].strip()
+            localEt = celulas[3].strip()
+            descEt = celulas[4].strip()
+            orgEt = celulas[5].strip() if len(celulas) >= 6 else ""
+
+            chaveEtMun = (modEt, numEt)
+            if chaveEtMun in chavesEtapasMunVistas:
+                raise EntradaInvalidaError(
+                    f"{origem}: etapa municipal duplicada para {modEt} ({numEt}ª etapa)"
+                )
+            chavesEtapasMunVistas.add(chaveEtMun)
+
+            etapasMunicipais.append(
+                EtapaMunicipalCBO(
+                    modalidade=modEt,
+                    numero=numEt,
+                    data=dataEt,
+                    local=localEt,
+                    descricao=descEt,
+                    clubeOrganizador=orgEt,
+                )
+            )
+            continue
+
         # Seção de Eventos Municipais Válidos (ROP 21.4)
-        primeiraMun = _normalizarIdentificador(celulas[0])
-        if not cabecalhoMunicipalVisto and primeiraMun == "cbo":
+        identsMun = [_normalizarIdentificador(c) for c in celulas]
+        if not cabecalhoMunicipalVisto and "cbo" in identsMun and "categoriacbo" in identsMun:
             _validarCabecalhoSemDadosPessoais(origem, celulas)
+            obrigatoriasMun = ("cbo", "categoriacbo", "etapa1", "etapa2", "etapa3", "etapa4")
+            for colObrig in obrigatoriasMun:
+                if colObrig not in identsMun:
+                    raise EntradaInvalidaError(
+                        f"{origem}: coluna obrigatória {colObrig!r} ausente na tabela municipal"
+                    )
+            mapaColunasMun = {ident: idx for idx, ident in enumerate(identsMun)}
             cabecalhoMunicipalVisto = True
             continue
 
-        if len(celulas) < 6:
-            raise EntradaInvalidaError(f"{origem}: tabela municipal exige 6 colunas (CBO, Categoria CBO, Etapa 1..4)")
+        if not cabecalhoMunicipalVisto:
+            raise EntradaInvalidaError(
+                f"{origem}: cabeçalho da seção municipal ausente antes dos dados"
+            )
+
+        idxCboMun = mapaColunasMun["cbo"]
+        idxCatCBOMun = mapaColunasMun["categoriacbo"]
+        idxsEtapasMun = [mapaColunasMun[f"etapa{i}"] for i in range(1, 5)]
+        maxIdxObrigatorio = max(idxCboMun, idxCatCBOMun, *idxsEtapasMun)
+        if len(celulas) <= maxIdxObrigatorio:
+            raise EntradaInvalidaError(
+                f"{origem}: tabela municipal sem todas as colunas obrigatórias (CBO, Categoria CBO, Etapa 1..4)"
+            )
+
+        modMun = "FLORESTA"
+        if "modalidade" in mapaColunasMun:
+            idxMod = mapaColunasMun["modalidade"]
+            if idxMod < len(celulas) and celulas[idxMod].strip():
+                modMun = _validarModalidadeMunicipal(celulas[idxMod], origem)
 
         try:
-            cboMun = int(celulas[0])
+            cboMun = int(celulas[idxCboMun])
         except ValueError as erro:
-            raise EntradaInvalidaError(f"{origem}: CBO inválido na seção municipal ({celulas[0]!r})") from erro
+            raise EntradaInvalidaError(f"{origem}: CBO inválido na seção municipal ({celulas[idxCboMun]!r})") from erro
         if cboMun <= 0 or not atletaFiliadoCBO(cboMun):
             raise EntradaInvalidaError(f"{origem}: apenas atletas filiados (< 100000) pontuam em municipais (CBO {cboMun})")
 
-        catCBOMun = celulas[1].strip().upper()
+        catCBOMun = celulas[idxCatCBOMun].strip().upper()
         if not PADRAO_CATEGORIA_CBO_AB.match(catCBOMun):
             raise EntradaInvalidaError(f"{origem}: categoria CBO inválida na seção municipal ({catCBOMun!r})")
 
         etapasLista: list[int] = []
-        for idxEt in range(2, 6):
+        for idxEt in idxsEtapasMun:
             bruto = celulas[idxEt].strip() or "0"
             try:
                 pts = int(bruto)
@@ -391,9 +501,21 @@ def _analisarEnquadramentoCBOMarkdown(
                 )
             etapasLista.append(pts)
 
-        chaveMun = (cboMun, catCBOMun)
+        atletaMun = ""
+        if "atleta" in mapaColunasMun and mapaColunasMun["atleta"] < len(celulas):
+            atletaMun = celulas[mapaColunasMun["atleta"]].strip()
+        clubeMun = ""
+        if "clube" in mapaColunasMun and mapaColunasMun["clube"] < len(celulas):
+            clubeMun = celulas[mapaColunasMun["clube"]].strip()
+        catRegMun = ""
+        if "categoriaregional" in mapaColunasMun and mapaColunasMun["categoriaregional"] < len(celulas):
+            catRegMun = celulas[mapaColunasMun["categoriaregional"]].strip()
+
+        chaveMun = (modMun, cboMun, catCBOMun)
         if chaveMun in chavesMunicipaisVistas:
-            raise EntradaInvalidaError(f"{origem}: entrada municipal duplicada para CBO {cboMun} ({catCBOMun})")
+            raise EntradaInvalidaError(
+                f"{origem}: entrada municipal duplicada para {modMun} / CBO {cboMun} ({catCBOMun})"
+            )
         chavesMunicipaisVistas.add(chaveMun)
 
         municipais.append(
@@ -401,13 +523,17 @@ def _analisarEnquadramentoCBOMarkdown(
                 cbo=cboMun,
                 categoriaCBO=catCBOMun,
                 etapas=(etapasLista[0], etapasLista[1], etapasLista[2], etapasLista[3]),
+                modalidade=modMun,
+                atleta=atletaMun,
+                clube=clubeMun,
+                categoriaRegional=catRegMun,
             )
         )
 
     if not cabecalhoPrincipalVisto:
         raise EntradaInvalidaError("Tabela principal '| CBO | Atleta | Clube | Categoria Estadual | Categoria CBO | Status | Observação |' ausente")
 
-    return registros, ajustes, municipais
+    return registros, ajustes, municipais, etapasMunicipais
 
 
 def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
@@ -416,7 +542,7 @@ def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
     Recusa colunas de dados pessoais (ADR-003), status desconhecidos, categorias CBO inválidas
     e registros duplicados.
     """
-    registros, ajustes, municipais = _analisarEnquadramentoCBOMarkdown(textoMd)
+    registros, ajustes, municipais, etapasMunicipais = _analisarEnquadramentoCBOMarkdown(textoMd)
     if ajustes:
         mapaAjustes = {(a.cbo, _normalizarTexto(a.categoriaEstadual)): a for a in ajustes}
         registrosFinais: list[RegistroEnquadramentoCBO] = []
@@ -438,7 +564,11 @@ def lerEnquadramentoCBOMarkdown(textoMd: str) -> EnquadramentoCBO:
                 registrosFinais.append(reg)
         registros = registrosFinais
 
-    return EnquadramentoCBO(registros=tuple(registros), municipais=tuple(municipais))
+    return EnquadramentoCBO(
+        registros=tuple(registros),
+        municipais=tuple(municipais),
+        etapasMunicipais=tuple(etapasMunicipais),
+    )
 
 
 def lerPlanilhaFiliadosCBO(
@@ -571,9 +701,10 @@ def gerarEnquadramentoCBOMarkdown(
     registrosExistentes: list[RegistroEnquadramentoCBO] = []
     ajustesExistentes: list[AjusteEnquadramentoCBO] = []
     municipaisExistentes: list[ParticipacaoMunicipalCBO] = []
+    etapasMunicipaisExistentes: list[EtapaMunicipalCBO] = []
     if textoExistente:
-        registrosExistentes, ajustesExistentes, municipaisExistentes = _analisarEnquadramentoCBOMarkdown(
-            textoExistente
+        registrosExistentes, ajustesExistentes, municipaisExistentes, etapasMunicipaisExistentes = (
+            _analisarEnquadramentoCBOMarkdown(textoExistente)
         )
     mapaAjustes = {(a.cbo, _normalizarTexto(a.categoriaEstadual)): a for a in ajustesExistentes}
 
@@ -658,10 +789,48 @@ def gerarEnquadramentoCBOMarkdown(
         f"| {a.cbo} | {_limparCelulaMarkdown(a.categoriaEstadual)} | {a.categoriaCBO} | {_limparCelulaMarkdown(a.motivo)} |"
         for a in ajustesExistentes
     ]
-    linhasMunicipais = [
-        f"| {m.cbo} | {m.categoriaCBO} | {m.etapas[0]} | {m.etapas[1]} | {m.etapas[2]} | {m.etapas[3]} |"
+    usaMunicipaisEstendido = any(
+        m.modalidade.strip().upper() != "FLORESTA"
+        or bool(m.atleta.strip())
+        or bool(m.clube.strip())
+        or bool(m.categoriaRegional.strip())
         for m in municipaisExistentes
-    ]
+    )
+    if usaMunicipaisEstendido:
+        cabMunicipais = [
+            "| Modalidade | CBO | Atleta | Clube | Categoria Regional | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |",
+            "| :---: | :---: | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |",
+        ]
+        linhasMunicipais = [
+            f"| {m.modalidade} | {m.cbo} | {_limparCelulaMarkdown(m.atleta)} | {_limparCelulaMarkdown(m.clube)} "
+            f"| {_limparCelulaMarkdown(m.categoriaRegional)} | {m.categoriaCBO} "
+            f"| {m.etapas[0]} | {m.etapas[1]} | {m.etapas[2]} | {m.etapas[3]} |"
+            for m in municipaisExistentes
+        ]
+    else:
+        cabMunicipais = [
+            "| CBO | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |",
+            "| :---: | :---: | :---: | :---: | :---: | :---: |",
+        ]
+        linhasMunicipais = [
+            f"| {m.cbo} | {m.categoriaCBO} | {m.etapas[0]} | {m.etapas[1]} | {m.etapas[2]} | {m.etapas[3]} |"
+            for m in municipaisExistentes
+        ]
+
+    secaoEtapasMunicipais: list[str] = []
+    if etapasMunicipaisExistentes:
+        secaoEtapasMunicipais = [
+            "",
+            "## Etapas de Eventos Municipais (ROP 21.4)",
+            "",
+            "| Modalidade | Etapa | Data | Local | Descrição | Clube Organizador |",
+            "| :---: | :---: | :---: | :--- | :--- | :---: |",
+            *[
+                f"| {e.modalidade} | {e.numero}ª etapa | {_limparCelulaMarkdown(e.data)} | {_limparCelulaMarkdown(e.local)} "
+                f"| {_limparCelulaMarkdown(e.descricao)} | {_limparCelulaMarkdown(e.clubeOrganizador)} |"
+                for e in etapasMunicipaisExistentes
+            ],
+        ]
 
     cabecalhoDoc = [
         f"# Enquadramento Etário CBO — {ano}",
@@ -683,9 +852,9 @@ def gerarEnquadramentoCBOMarkdown(
         "",
         "## Eventos Municipais Válidos (ROP 21.4)",
         "",
-        "| CBO | Categoria CBO | Etapa 1 | Etapa 2 | Etapa 3 | Etapa 4 |",
-        "| :---: | :---: | :---: | :---: | :---: | :---: |",
+        *cabMunicipais,
         *linhasMunicipais,
+        *secaoEtapasMunicipais,
         "",
     ]
     return "\n".join(cabecalhoDoc)

@@ -52,6 +52,35 @@ MODALIDADE_POR_COMPETICAO: dict[str, str] = {
     "CCOS": "Sprint / RNS",
 }
 
+ABAS_RANKING_CBO: tuple[str, ...] = (
+    "estadualFloresta",
+    "estadualSprint",
+    "municipalFloresta",
+    "municipalSprint",
+)
+
+ROTULO_ABA_RANKING_CBO: dict[str, str] = {
+    "estadualFloresta": "Estadual Floresta",
+    "estadualSprint": "Estadual Sprint",
+    "municipalFloresta": "Municipal Floresta",
+    "municipalSprint": "Municipal Sprint",
+}
+
+ABA_ESTADUAL_POR_COMPETICAO: dict[str, str] = {
+    "CCO": "estadualFloresta",
+    "CCOS": "estadualSprint",
+}
+
+ABA_MUNICIPAL_POR_MODALIDADE: dict[str, str] = {
+    "FLORESTA": "municipalFloresta",
+    "SPRINT": "municipalSprint",
+}
+
+MODALIDADE_MUNICIPAL_POR_COMPETICAO: dict[str, str] = {
+    "CCO": "FLORESTA",
+    "CCOS": "SPRINT",
+}
+
 
 @dataclass(frozen=True)
 class RegistroEnquadramentoCBO:
@@ -73,14 +102,31 @@ class ParticipacaoMunicipalCBO:
     cbo: int
     categoriaCBO: str
     etapas: tuple[int, int, int, int]
+    modalidade: str = "FLORESTA"
+    atleta: str = ""
+    clube: str = ""
+    categoriaRegional: str = ""
+
+
+@dataclass(frozen=True)
+class EtapaMunicipalCBO:
+    """Metadados descritivos de uma etapa de Evento Municipal válido (ROP 21.4)."""
+
+    modalidade: str
+    numero: int
+    data: str
+    local: str
+    descricao: str
+    clubeOrganizador: str = ""
 
 
 @dataclass(frozen=True)
 class EnquadramentoCBO:
-    """Conjunto validado do arquivo `enquadramentoCBO<competicao>.md`."""
+    """Conjunto validado do arquivo `enquadramentoCBO.md`."""
 
     registros: tuple[RegistroEnquadramentoCBO, ...]
     municipais: tuple[ParticipacaoMunicipalCBO, ...] = ()
+    etapasMunicipais: tuple[EtapaMunicipalCBO, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -148,6 +194,45 @@ class ResultadoRankingCBO:
     pendenciasAbertas: tuple[ItemAuditoriaRankingCBO, ...]
     totalAtletasOK: int
     etapas: tuple[EtapaRankingCBO, ...] = ()
+
+
+@dataclass(frozen=True)
+class LinhaAbaRankingCBO:
+    """Linha padronizada de entrega CBO com as 7 colunas oficiais."""
+
+    classificacao: int
+    cbo: int
+    atleta: str
+    clube: str
+    categoriaRegional: str
+    categoriaNacional: str
+    pontosRanking: int
+
+
+@dataclass(frozen=True)
+class AbaRankingCBO:
+    """Conteúdo consolidado de uma aba da planilha anual do Ranking CBO."""
+
+    nomeAba: str
+    rotuloModalidade: str
+    tituloCompeticao: str
+    etapas: tuple[EtapaRankingCBO, ...]
+    linhas: tuple[LinhaAbaRankingCBO, ...]
+    descarteAplicado: bool = False
+    percursosSomatorioFinal: int = 0
+    validoRop2115: bool = True
+    resultadoEstadual: ResultadoRankingCBO | None = None
+
+
+@dataclass(frozen=True)
+class ResultadoAnualRankingCBO:
+    """Consolidação anual completa (CCO, CCOS e municipais) para entrega à CBO."""
+
+    ano: int
+    abas: tuple[AbaRankingCBO, ...]
+    auditoria: tuple[ItemAuditoriaRankingCBO, ...]
+    pendenciasAbertas: tuple[ItemAuditoriaRankingCBO, ...]
+    abasOmitidas: tuple[str, ...]
 
 
 def normalizarTextoCategoria(texto: str) -> str:
@@ -296,9 +381,11 @@ def calcularRankingCBO(
         (reg.cbo, normalizarTextoCategoria(reg.categoriaEstadual)): reg
         for reg in enquadramento.registros
     }
+    modalidadeMun = MODALIDADE_MUNICIPAL_POR_COMPETICAO.get(siglaComp, "FLORESTA")
     municipaisPorChave: dict[tuple[int, str], ParticipacaoMunicipalCBO] = {
         (m.cbo, m.categoriaCBO.strip().upper()): m
         for m in enquadramento.municipais
+        if m.modalidade.strip().upper() == modalidadeMun
     }
 
     fichasPorCat: dict[str, list[ClassificacaoAtletaCategoria]] = resultadoApuracao["fichasPorCategoria"]
@@ -465,4 +552,194 @@ def calcularRankingCBO(
         pendenciasAbertas=tuple(pendenciasAbertas),
         totalAtletasOK=totalAtletasOK,
         etapas=etapasResumo,
+    )
+
+
+def _resolverEtapasRankingCBO(resultado: ResultadoRankingCBO) -> tuple[EtapaRankingCBO, ...]:
+    if resultado.etapas:
+        return resultado.etapas
+    return tuple(
+        EtapaRankingCBO(
+            numero=n,
+            codigoPlanilha=f"ES {n}ª etapa",
+            descricao="",
+            data="",
+            local="",
+            clubeOrganizador="",
+        )
+        for n in resultado.numerosEtapas
+    )
+
+
+def consolidarRankingAnualCBO(
+    ano: int,
+    resultadosEstaduais: Sequence[tuple[ResultadoRankingCBO, str]],
+    *,
+    enquadramento: EnquadramentoCBO | None = None,
+) -> ResultadoAnualRankingCBO:
+    """Consolida os resultados anuais da CBO por aba (`estadualFloresta`, `estadualSprint`, `municipalFloresta`, `municipalSprint`).
+
+    Regras aplicadas (ROP 2026):
+    - ROP 21.4.3 e 21.5.4: separa os resultados por âmbito (Estadual/Municipal) e modalidade (Floresta/Sprint),
+      omitindo abas sem competições ou participações válidas no ano.
+    - ROP 21.5.1 e 32.4.1: nas abas estaduais, usa a colocação estadual reposicionada e a pontuação da tabela
+      `40..11/10` (`pontosClassEstadual`).
+    - ROP 21.4.1 e 19.6: nas abas municipais, soma as participações em Eventos Municipais válidos (`5` pontos/etapa,
+      teto `20`) e ranqueia por categoria CBO preservando empates.
+    """
+    abasPorNome: dict[str, AbaRankingCBO] = {}
+    auditoria: list[ItemAuditoriaRankingCBO] = []
+    pendencias: list[ItemAuditoriaRankingCBO] = []
+
+    for res, tituloComp in resultadosEstaduais:
+        auditoria.extend(res.auditoria)
+        pendencias.extend(res.pendenciasAbertas)
+
+        siglaComp = res.competicao.strip().upper()
+        nomeAba = ABA_ESTADUAL_POR_COMPETICAO.get(siglaComp)
+        if nomeAba is None:
+            raise ValueError(f"Competição estadual não suportada para aba CBO: {res.competicao!r}")
+        if res.totalAtletasOK == 0:
+            continue
+
+        linhasAba: list[LinhaAbaRankingCBO] = []
+        for catCBO in sorted(res.linhasPorCategoria.keys(), key=chaveOrdenacaoCategoriaCBO):
+            itensOrdenados = sorted(
+                res.linhasPorCategoria[catCBO],
+                key=lambda item: (item.colocacaoEstadualReposicionada, item.cbo),
+            )
+            for item in itensOrdenados:
+                linhasAba.append(
+                    LinhaAbaRankingCBO(
+                        classificacao=item.colocacaoEstadualReposicionada,
+                        cbo=item.cbo,
+                        atleta=item.atleta,
+                        clube=item.clube,
+                        categoriaRegional=item.categoriaEstadual,
+                        categoriaNacional=item.categoriaCBO,
+                        pontosRanking=item.pontosClassEstadual,
+                    )
+                )
+
+        abasPorNome[nomeAba] = AbaRankingCBO(
+            nomeAba=nomeAba,
+            rotuloModalidade=ROTULO_ABA_RANKING_CBO[nomeAba],
+            tituloCompeticao=tituloComp,
+            etapas=_resolverEtapasRankingCBO(res),
+            linhas=tuple(linhasAba),
+            descarteAplicado=res.descarteAplicado,
+            percursosSomatorioFinal=res.percursosSomatorioFinal,
+            validoRop2115=res.validoRop2115,
+            resultadoEstadual=res,
+        )
+
+    if enquadramento is not None:
+        regPorCboCat: dict[tuple[int, str], RegistroEnquadramentoCBO] = {}
+        regPorCbo: dict[int, RegistroEnquadramentoCBO] = {}
+        for reg in enquadramento.registros:
+            catKey = reg.categoriaCBO.strip().upper()
+            if catKey:
+                regPorCboCat.setdefault((reg.cbo, catKey), reg)
+            regPorCbo.setdefault(reg.cbo, reg)
+
+        for modKey in ("FLORESTA", "SPRINT"):
+            participacoesComTotal: list[tuple[ParticipacaoMunicipalCBO, int]] = []
+            for m in enquadramento.municipais:
+                if m.modalidade.strip().upper() != modKey:
+                    continue
+                _, emTotal = calcularPontosMunicipais(m.etapas)
+                if emTotal > 0:
+                    participacoesComTotal.append((m, emTotal))
+
+            if not participacoesComTotal:
+                continue
+
+            porCat: dict[str, list[tuple[ParticipacaoMunicipalCBO, int]]] = {}
+            for m, emTotal in participacoesComTotal:
+                porCat.setdefault(m.categoriaCBO.strip().upper(), []).append((m, emTotal))
+
+            linhasMun: list[LinhaAbaRankingCBO] = []
+            for catCBO in sorted(porCat.keys(), key=chaveOrdenacaoCategoriaCBO):
+                grupo = sorted(porCat[catCBO], key=lambda par: (-par[1], par[0].cbo))
+                classificacoes: list[int] = []
+                for idx, (_, emTotal) in enumerate(grupo):
+                    if idx > 0 and emTotal == grupo[idx - 1][1]:
+                        classificacoes.append(classificacoes[idx - 1])
+                    else:
+                        classificacoes.append(idx + 1)
+
+                for (m, emTotal), classif in zip(grupo, classificacoes, strict=True):
+                    regRef = regPorCboCat.get((m.cbo, catCBO)) or regPorCbo.get(m.cbo)
+                    atleta = m.atleta.strip() or (regRef.atleta if regRef is not None else "")
+                    clube = m.clube.strip() or (regRef.clube if regRef is not None else "")
+                    catRegional = (
+                        m.categoriaRegional.strip()
+                        or (regRef.categoriaEstadual if regRef is not None else "")
+                        or catCBO
+                    )
+                    linhasMun.append(
+                        LinhaAbaRankingCBO(
+                            classificacao=classif,
+                            cbo=m.cbo,
+                            atleta=atleta,
+                            clube=clube,
+                            categoriaRegional=catRegional,
+                            categoriaNacional=catCBO,
+                            pontosRanking=emTotal,
+                        )
+                    )
+
+            etapasMod = sorted(
+                (e for e in enquadramento.etapasMunicipais if e.modalidade.strip().upper() == modKey),
+                key=lambda e: e.numero,
+            )
+            if etapasMod:
+                etapasAba = tuple(
+                    EtapaRankingCBO(
+                        numero=e.numero,
+                        codigoPlanilha=f"EM {e.numero}ª etapa",
+                        descricao=e.descricao,
+                        data=e.data,
+                        local=e.local,
+                        clubeOrganizador=e.clubeOrganizador,
+                    )
+                    for e in etapasMod
+                )
+            else:
+                etapasAba = tuple(
+                    EtapaRankingCBO(
+                        numero=i,
+                        codigoPlanilha=f"EM {i}ª etapa",
+                        descricao="",
+                        data="",
+                        local="",
+                        clubeOrganizador="",
+                    )
+                    for i in range(1, MAX_ETAPAS_MUNICIPAIS + 1)
+                    if any(m.etapas[i - 1] > 0 for m, _ in participacoesComTotal)
+                )
+
+            nomeAba = ABA_MUNICIPAL_POR_MODALIDADE[modKey]
+            nomeModalidade = "Floresta" if modKey == "FLORESTA" else "Sprint"
+            abasPorNome[nomeAba] = AbaRankingCBO(
+                nomeAba=nomeAba,
+                rotuloModalidade=ROTULO_ABA_RANKING_CBO[nomeAba],
+                tituloCompeticao=f"Eventos Municipais {nomeModalidade} — {ano}",
+                etapas=etapasAba,
+                linhas=tuple(linhasMun),
+                descarteAplicado=False,
+                percursosSomatorioFinal=len(etapasAba),
+                validoRop2115=True,
+                resultadoEstadual=None,
+            )
+
+    abasOrdenadas = tuple(abasPorNome[nome] for nome in ABAS_RANKING_CBO if nome in abasPorNome)
+    abasOmitidas = tuple(nome for nome in ABAS_RANKING_CBO if nome not in abasPorNome)
+
+    return ResultadoAnualRankingCBO(
+        ano=ano,
+        abas=abasOrdenadas,
+        auditoria=tuple(auditoria),
+        pendenciasAbertas=tuple(pendencias),
+        abasOmitidas=abasOmitidas,
     )
